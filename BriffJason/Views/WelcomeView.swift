@@ -59,7 +59,7 @@ struct WelcomeView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 18)
 
-            Text("Open a JSON file for a focused read — or open a folder and turn it into a shelf of live data previews. Inspect every object, array, and value as an expandable tree, switch to the plain source to edit, and let your changes save automatically.")
+            Text("Open a JSON file for a focused read — or open a folder and turn it into a shelf of live data previews. Inspect every object, array, and value as an expandable tree, switch to the plain source to edit, and save only when you choose.")
                 .font(.system(size: 14.8, weight: .regular))
                 .foregroundStyle(palette.textSecondary)
                 .lineSpacing(5)
@@ -113,7 +113,7 @@ struct WelcomeView: View {
             .accessibilityIdentifier("welcome-samples")
             .padding(.bottom, 22)
 
-            Text("Data tree  ·  Instant validation  ·  2 or 4 spaces  ·  Precise numbers")
+            Text("Data tree  ·  Instant validation  ·  2/4 spaces or one line  ·  Precise numbers")
                 .font(.system(size: 10.3, weight: .semibold))
                 .tracking(0.15)
                 .foregroundStyle(palette.faint)

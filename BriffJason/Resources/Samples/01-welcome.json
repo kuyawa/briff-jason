@@ -10,7 +10,7 @@
   "highlights": [
     "Read structure without punctuation",
     "Edit the source with native undo",
-    "Save changes automatically"
+    "Save only when you choose"
   ],
   "nextStep": "Open 02-syntax-lab.json"
 }

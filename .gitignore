@@ -1,8 +1,16 @@
+# macOS
 .DS_Store
-.build/
-build/
+
+# Xcode
 DerivedData/
 **/xcuserdata/
 *.xcuserstate
 *.xcresult
+*.xcarchive
+
+# Build products
+.build/
+build/
+
+# Local scratch
 /work/
