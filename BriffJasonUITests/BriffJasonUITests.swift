@@ -89,7 +89,7 @@ final class BriffJasonUITests: XCTestCase {
 
         element("welcome-samples").click()
         waitFor(element("file-sidebar"), "The sample folder should show the sidebar")
-        XCTAssertTrue(waitForCardCount(6), "The Sample Vault should have six JSON cards")
+        XCTAssertTrue(waitForCardCount(7), "The Sample Vault should have seven JSON cards")
         let firstCard = element("file-card-01-welcome.json")
         waitFor(firstCard, "The welcome sample card should exist")
         XCTAssertTrue(firstCard.isSelected)
@@ -117,7 +117,7 @@ final class BriffJasonUITests: XCTestCase {
         XCTAssertTrue(waitForCardCount(1))
         waitFor(element("file-card-06-unicode-and-escapes.json"), "Unicode sample should match")
         element("Clear file filter").click()
-        XCTAssertTrue(waitForCardCount(6))
+        XCTAssertTrue(waitForCardCount(7))
 
         // Edit is plain JSON source. Its validation lives in the status bar.
         element("mode-edit").click()

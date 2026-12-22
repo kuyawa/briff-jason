@@ -31,6 +31,15 @@ enum SampleVault {
         }
 
         if manager.fileExists(atPath: vault.path) {
+            if let bundled = bundledSamplesURL() {
+                do {
+                    try installMissingSamples(from: bundled, to: vault)
+                } catch {
+                    throw VaultError(
+                        message: "New bundled JSON samples couldn’t be added. \(error.localizedDescription)"
+                    )
+                }
+            }
             return vault
         }
 
@@ -48,6 +57,45 @@ enum SampleVault {
             throw VaultError(message: "The sample JSON files couldn’t be prepared. \(error.localizedDescription)")
         }
         return vault
+    }
+
+    /// True for the app-managed Sample Vault (or the isolated UI-test vault).
+    /// Used when the last open folder is restored, so newly bundled samples
+    /// are added without overwriting any edits already in the user's vault.
+    static func isManagedVault(_ url: URL) -> Bool {
+        let target = url.standardizedFileURL.path
+        if let override = ProcessInfo.processInfo.environment["JASON_SAMPLE_VAULT_PATH"],
+           !override.isEmpty {
+            return URL(fileURLWithPath: override, isDirectory: true)
+                .standardizedFileURL.path == target
+        }
+        guard let support = try? FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: false
+        ) else { return false }
+        let managed = support
+            .appendingPathComponent("Briff Jason", isDirectory: true)
+            .appendingPathComponent(folderName, isDirectory: true)
+            .standardizedFileURL.path
+        return managed == target
+    }
+
+    /// Add only sample files that are not already in the vault. Existing
+    /// files are left alone so user edits survive app updates.
+    private static func installMissingSamples(from bundled: URL, to vault: URL) throws {
+        let manager = FileManager.default
+        let samples = try manager.contentsOfDirectory(
+            at: bundled,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        )
+        for source in samples where JSONFileSupport.isSupported(source) {
+            let destination = vault.appendingPathComponent(source.lastPathComponent)
+            guard !manager.fileExists(atPath: destination.path) else { continue }
+            try manager.copyItem(at: source, to: destination)
+        }
     }
 
     private static func bundledSamplesURL() -> URL? {

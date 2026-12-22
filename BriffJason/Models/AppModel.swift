@@ -634,6 +634,11 @@ final class AppModel {
         beginAccessingSecurityScopedResource(url)
 
         let folder = url.standardizedFileURL
+        // A restored Sample Vault may predate newly bundled sample files.
+        // Merge those in; existing (possibly edited) files are left alone.
+        if SampleVault.isManagedVault(folder) {
+            _ = try? SampleVault.prepare()
+        }
         let modeAfterLoading = preferredMode ?? (keepViewState ? mode : nil)
         let token = UUID()
         scanToken = token

@@ -34,6 +34,7 @@
 		86F2BFC6A3A3C77EBF5F5019 /* JSONFormatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8DB6F2F8AEA8866D0718018 /* JSONFormatterTests.swift */; };
 		CC32131B35F3E071350EA97F /* JSONOutlineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16AE054C0DE90DA4365251E /* JSONOutlineTests.swift */; };
 		11C2838B4B3DD66D07D0F809 /* JSONParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 191A021CBC62CC5035B9ACA3 /* JSONParserTests.swift */; };
+		13177FC226F2732011E8FEEB /* SampleVaultTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCCD4A83C177D30B23238820 /* SampleVaultTests.swift */; };
 		34B52FAC94DE385A0EDEFF47 /* BriffJasonUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E219DB4EAAFCD4EAC946BC52 /* BriffJasonUITests.swift */; };
 		99813CBECB2C854711A9D1C1 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 8922167BB6B70C7A6E8E89B6 /* AppIcon.icns */; };
 		09AB0D949F4B26FBBBB899F1 /* BrandMark.png in Resources */ = {isa = PBXBuildFile; fileRef = 3F6852617D4967634A59B677 /* BrandMark.png */; };
@@ -89,6 +90,7 @@
 		E8DB6F2F8AEA8866D0718018 /* JSONFormatterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONFormatterTests.swift; sourceTree = "<group>"; };
 		E16AE054C0DE90DA4365251E /* JSONOutlineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONOutlineTests.swift; sourceTree = "<group>"; };
 		191A021CBC62CC5035B9ACA3 /* JSONParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONParserTests.swift; sourceTree = "<group>"; };
+		FCCD4A83C177D30B23238820 /* SampleVaultTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleVaultTests.swift; sourceTree = "<group>"; };
 		E219DB4EAAFCD4EAC946BC52 /* BriffJasonUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriffJasonUITests.swift; sourceTree = "<group>"; };
 		8922167BB6B70C7A6E8E89B6 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		3F6852617D4967634A59B677 /* BrandMark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = BrandMark.png; sourceTree = "<group>"; };
@@ -208,6 +210,7 @@
 				E8DB6F2F8AEA8866D0718018 /* JSONFormatterTests.swift */,
 				E16AE054C0DE90DA4365251E /* JSONOutlineTests.swift */,
 				191A021CBC62CC5035B9ACA3 /* JSONParserTests.swift */,
+				FCCD4A83C177D30B23238820 /* SampleVaultTests.swift */,
 			);
 			path = BriffJasonTests;
 			sourceTree = "<group>";
@@ -396,6 +399,7 @@
 				86F2BFC6A3A3C77EBF5F5019 /* JSONFormatterTests.swift in Sources */,
 				CC32131B35F3E071350EA97F /* JSONOutlineTests.swift in Sources */,
 				11C2838B4B3DD66D07D0F809 /* JSONParserTests.swift in Sources */,
+				13177FC226F2732011E8FEEB /* SampleVaultTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

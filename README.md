@@ -62,9 +62,11 @@ Requires macOS 14 or later.
   restoration of the last file or folder through app-scoped security bookmarks.
   Cobalt-blue accents, buttons, borders, the app icon and the top-bar mark
   distinguish Briff Jason from Briff Markdown; validation errors stay red.
-- **Sample Vault** — **Explore the Sample Vault** opens six valid JSON files
+- **Sample Vault** — **Explore the Sample Vault** opens seven valid JSON files
   covering nesting, arrays, strings and escapes, Unicode, large and unusual
-  numbers, booleans, `null` and empty containers.
+  numbers, booleans, `null` and empty containers, plus a deliberately
+  one-line request payload for trying the Indent pretty-printer. New bundled
+  samples merge into an existing vault without overwriting edits.
 - **Default for JSON** — **Briff Jason → Set Briff Jason as Default for JSON
   Files** asks for confirmation before changing the system default for
   `public.json` / `.json`. It does not register Markdown or plain-text types.

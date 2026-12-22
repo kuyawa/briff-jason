@@ -210,11 +210,12 @@ final class JSONOutlineTests: XCTestCase {
             .appendingPathComponent("BriffJason/Resources/Samples", isDirectory: true)
         let result = try DocumentStore.scanFolder(at: root)
 
-        XCTAssertEqual(result.documents.count, 6)
+        XCTAssertEqual(result.documents.count, 7)
         XCTAssertEqual(result.documents.first?.relativePath, "01-welcome.json")
         XCTAssertTrue(result.documents.contains { $0.relativePath == "02-syntax-lab.json" })
         XCTAssertTrue(result.documents.contains { $0.relativePath == "04-numbers.json" })
         XCTAssertTrue(result.documents.contains { $0.relativePath == "06-unicode-and-escapes.json" })
+        XCTAssertTrue(result.documents.contains { $0.relativePath == "07-compact-request.json" })
         XCTAssertTrue(result.documents.allSatisfy { $0.relativePath.hasSuffix(".json") })
         XCTAssertTrue(result.documents.allSatisfy { !$0.relativePath.contains("/") })
         XCTAssertTrue(result.documents.allSatisfy(\.isLoading))
@@ -227,6 +228,13 @@ final class JSONOutlineTests: XCTestCase {
         XCTAssertTrue(loaded.allSatisfy { $0.outline.lines.isEmpty == false })
         XCTAssertEqual(loaded.first?.outline.rootKind, .object)
         XCTAssertEqual(loaded.first?.outline.childCount, 6)
+
+        let compact = try XCTUnwrap(
+            loaded.first { $0.relativePath == "07-compact-request.json" }
+        )
+        XCTAssertEqual(compact.content.split(whereSeparator: \.isNewline).count, 1)
+        XCTAssertEqual(compact.outline.rootKind, .object)
+        XCTAssertEqual(compact.outline.childCount, 7)
 
         var allKinds = Set<JSONKind>()
         func visit(_ value: JSONValue) {
