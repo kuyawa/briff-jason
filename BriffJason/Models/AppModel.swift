@@ -850,6 +850,7 @@ final class AppModel {
         flushAutosave()
         selectedDocumentID = document.id
         mode = .view
+        saveState = document.isDirty ? .editing : .saved
         treeResetToken = UUID()
         if folderURL != nil {
             defaults.set(document.url.standardizedFileURL.path,
@@ -866,25 +867,38 @@ final class AppModel {
 
     // MARK: - Editing and saving
 
-    func updateSource(for id: UUID, text: String) {
+    func updateSource(for id: UUID, text: String, autosave: Bool = true) {
         guard let index = documents.firstIndex(where: { $0.id == id }) else { return }
         guard documents[index].isLoaded else { return }
         guard documents[index].content != text else { return }
 
         documents[index].replaceContent(with: text)
+        if autosave {
+            documents[index].hasDeferredFormattingChanges = false
+        } else if documents[index].isDirty {
+            documents[index].hasDeferredFormattingChanges = true
+        }
         if documents[index].isDirty {
             saveState = .editing
-            scheduleAutosave(for: id)
+            if autosave {
+                scheduleAutosave(for: id)
+            } else {
+                autosaveTask?.cancel()
+                autosaveTask = nil
+            }
         } else {
             autosaveTask?.cancel()
             autosaveTask = nil
             saveState = .saved
+            documents[index].hasDeferredFormattingChanges = false
         }
     }
 
-    /// Re-emits the whole document with the next indentation width and routes
-    /// the change through the normal dirty/autosave path. The editor coordinator
-    /// turns same-document external replacements into one undoable edit.
+    /// Re-emits the whole document with the next indentation style. The result
+    /// is an in-memory preview: it marks the editor dirty but never autosaves
+    /// or flushes to disk until the user explicitly clicks Save. The editor
+    /// coordinator turns same-document external replacements into one undoable
+    /// edit.
     @discardableResult
     func formatSelectedDocument() -> Bool {
         guard mode == .edit,
@@ -908,7 +922,7 @@ final class AppModel {
 
         documents[index].indentation = target
         if formatted != documents[index].content {
-            updateSource(for: id, text: formatted)
+            updateSource(for: id, text: formatted, autosave: false)
         }
         return true
     }
@@ -959,6 +973,7 @@ final class AppModel {
     }
 
     func flushAutosave() {
+        if selectedDocument?.hasDeferredFormattingChanges == true { return }
         _ = saveSelectedNow()
     }
 
@@ -967,6 +982,7 @@ final class AppModel {
         guard let index = documents.firstIndex(where: { $0.id == id }) else { return false }
         let document = documents[index]
         guard document.isDirty else {
+            documents[index].hasDeferredFormattingChanges = false
             if selectedDocumentID == id { saveState = .saved }
             return true
         }
@@ -977,6 +993,7 @@ final class AppModel {
             if let latest = documents.firstIndex(where: { $0.id == id }) {
                 documents[latest].savedContent = document.content
                 documents[latest].modifiedAt = Date()
+                documents[latest].hasDeferredFormattingChanges = false
             }
             if selectedDocumentID == id { saveState = .saved }
             return true

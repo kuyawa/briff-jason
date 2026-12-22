@@ -40,6 +40,11 @@ Requires macOS 14 or later.
   newline); spaces inside strings are data and stay intact. The control is
   disabled in View because it has no visible source to reformat, and disabled
   while the JSON is invalid. In Edit the rewrite is one undoable action.
+  Indent/Compact is an in-memory preview: it marks the document unsaved but
+  does not autosave. Switching to View, selecting another file, closing the
+  document or quitting without Save discards the preview and leaves the
+  original file on disk untouched. Click **Save** to write the formatted
+  content; typing afterward returns to the normal editing/autosave cycle.
 - **Data stays intact** — object member order, array order, duplicate keys,
   string values and the exact source spelling of numbers are preserved.
   Numbers never round-trip through floating point.
@@ -55,10 +60,11 @@ Requires macOS 14 or later.
   preview values. Refresh picks up new files.
 - **New, save, print** — **New** (`⌘N`) creates a file seeded with `{}` and
   opens it in Edit. An existing empty file still opens normally and is shown
-  as invalid until it contains a JSON value. Edits autosave after the usual
-  short debounce; **Save** (`⌘S`) writes immediately. **Print** (`⌘P`) prints
-  the expanded tree in View and the plain source in Edit. Print is disabled for
-  an invalid View (Edit can still print the source).
+  as invalid until it contains a JSON value. Typed edits autosave after the
+  usual short debounce; **Save** (`⌘S`) writes immediately, including a pending
+  Indent/Compact preview. **Print** (`⌘P`) prints the expanded tree in View
+  and the plain source in Edit. Print is disabled for an invalid View (Edit
+  can still print the source).
 - **Comfortable around the edges** — text size from 12 to 24 px, System/Light/
   Dark appearance, a hideable sidebar (`⌃⌘S`), drag-and-drop, and
   restoration of the last file or folder through app-scoped security bookmarks.

@@ -247,6 +247,10 @@ struct JSONDocument: Identifiable, Equatable, Sendable {
     var analysis: JSONAnalysis
     var indentation: JSONIndentation = .compact
     var loadState: DocumentLoadState = .loaded
+    /// Indent/Compact rewrites are held in memory for preview. Automatic
+    /// saves and close/switch flushes must leave the disk file untouched until
+    /// the user explicitly saves.
+    var hasDeferredFormattingChanges: Bool = false
 
     var isDirty: Bool { content != savedContent }
     var fileName: String { url.lastPathComponent }
@@ -298,6 +302,7 @@ struct JSONDocument: Identifiable, Equatable, Sendable {
         analysis = loaded.analysis
         indentation = loaded.indentation
         loadState = .loaded
+        hasDeferredFormattingChanges = false
     }
 
     mutating func markLoadFailed(_ message: String) {

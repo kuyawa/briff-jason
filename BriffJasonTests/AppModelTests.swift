@@ -667,11 +667,86 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
         XCTAssertEqual(model.selectedDocument?.content, fourSource)
 
+        // Indent is an in-memory preview: waiting past the normal autosave
+        // debounce must leave the original file untouched.
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
+        XCTAssertEqual(model.saveState, .editing)
+        XCTAssertTrue(model.selectedDocument?.isDirty == true)
+        XCTAssertTrue(model.selectedDocument?.hasDeferredFormattingChanges == true)
+
+        // Switching to View must not flush a formatting-only edit either.
+        model.setMode(.view)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
+        XCTAssertEqual(model.saveState, .editing)
+
+        // Explicit Save is what commits the formatted document.
+        model.setMode(.edit)
+        XCTAssertTrue(model.saveSelectedNow())
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), fourSource)
+        XCTAssertEqual(model.saveState, .saved)
+        XCTAssertFalse(model.selectedDocument?.isDirty ?? true)
+        XCTAssertFalse(model.selectedDocument?.hasDeferredFormattingChanges ?? true)
+    }
+
+    func testIndentPreviewIsDiscardedOnCloseWithoutSaving() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BriffJasonDiscardFormat-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("compact.json")
+        let source = #"{"a":1,"b":[2,3]}"#
+        try write(source, to: file)
+        let model = makeModel()
+        XCTAssertTrue(model.openFile(file))
+        model.setMode(.edit)
+        XCTAssertTrue(model.formatSelectedDocument())
+        let formatted = try XCTUnwrap(model.selectedDocument?.content)
+        XCTAssertNotEqual(formatted, source)
+        XCTAssertTrue(model.selectedDocument?.isDirty ?? false)
+
+        // Neither time nor a simulated app-close flush may overwrite the file.
+        try await Task.sleep(for: .milliseconds(900))
+        model.flushAutosave()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
+        XCTAssertEqual(model.saveState, .editing)
+
+        model.closeDocument()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
+        XCTAssertTrue(model.documents.isEmpty)
+
+        XCTAssertTrue(model.openFile(file))
+        XCTAssertEqual(model.selectedDocument?.content, source)
+        XCTAssertEqual(model.selectedDocument?.isDirty, false)
+        XCTAssertEqual(model.selectedDocument?.hasDeferredFormattingChanges, false)
+    }
+
+    func testTextEditAfterIndentClearsDeferredFormattingAndAutosaves() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BriffJasonResumeAutosave-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("data.json")
+        let source = #"{"a":1}"#
+        try write(source, to: file)
+        let model = makeModel()
+        XCTAssertTrue(model.openFile(file))
+        let id = try XCTUnwrap(model.selectedDocumentID)
+        model.setMode(.edit)
+        XCTAssertTrue(model.formatSelectedDocument())
+        XCTAssertTrue(model.selectedDocument?.hasDeferredFormattingChanges ?? false)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
+
+        let formatted = try XCTUnwrap(model.selectedDocument?.content)
+        let edited = formatted.trimmingCharacters(in: .newlines) + "\n\n"
+        model.updateSource(for: id, text: edited)
+        XCTAssertFalse(model.selectedDocument?.hasDeferredFormattingChanges ?? true)
+
         let saved = await waitUntil(timeout: 5) {
             model.selectedDocument?.isDirty == false && model.saveState == .saved
         }
-        XCTAssertTrue(saved)
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), fourSource)
+        XCTAssertTrue(saved, "Typing after an Indent preview should resume normal autosave")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), edited)
     }
 
     func testIndentPrettyPrintsOneLineJSONWithFourSpacesEvenAfterFourSpaceMode() throws {
