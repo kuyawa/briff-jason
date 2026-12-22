@@ -17,18 +17,17 @@ import UniformTypeIdentifiers
 //
 //     swift scripts/make_icon.swift /path/to/appicon.jpg
 //
-// The source is a 1024 square whose artwork area occupies x/y 60…963.
-// macOS Big Sur through Sequoia’s standard app-icon grid puts an 824px body
-// in the center of a 1024px canvas, leaving a 100px gutter. The body uses a
-// 185.4px corner radius, and the gutter is fully transparent. The same grid
-// is used for every representation in AppIcon.icns and the top-bar BrandMark
-// so the icon looks consistent in the Dock, app switcher, About panel, Finder
-// and the app window.
+// The source is already on macOS Big Sur through Sequoia’s standard app-icon
+// grid: an 824px tile at x/y 100…923 in a 1024px canvas, leaving a 100px
+// gutter. The tile uses a 185.4px corner radius. This script clips the source
+// to that rounded body and clears the gutter to transparent for every
+// representation in AppIcon.icns and the top-bar BrandMark, so the icon looks
+// consistent in the Dock, app switcher, About panel, Finder and app window.
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let inputURL = CommandLine.arguments.count > 1
     ? URL(fileURLWithPath: CommandLine.arguments[1])
-    : root.appendingPathComponent("Design/AppIconSource.jpg")
+    : root.appendingPathComponent("Design/appicon.jpg")
 
 let buildDirectory = root.appendingPathComponent(".build", isDirectory: true)
 let iconset = buildDirectory.appendingPathComponent("AppIcon.iconset", isDirectory: true)
@@ -39,11 +38,6 @@ let previewOutput = root.appendingPathComponent("Screenshots/AppIcon.png")
 let canvas: CGFloat = 1024
 let body = CGRect(x: 100, y: 100, width: 824, height: 824)
 let cornerRadius: CGFloat = 185.4
-
-// The artwork area of the supplied 1024px source (x/y 60…963). Cropping to
-// this before placing it into the Apple grid gives us a clean transparent
-// gutter at the standard size.
-let sourceTileRect = CGRect(x: 60, y: 60, width: 904, height: 904)
 
 func fail(_ message: String) -> Never {
     fputs("make_icon: \(message)\n", stderr)
@@ -56,9 +50,6 @@ guard let imageSource = CGImageSourceCreateWithURL(inputURL as CFURL, nil),
 }
 guard sourceImage.width == 1024, sourceImage.height == 1024 else {
     fail("expected a 1024 × 1024 source, got \(sourceImage.width) × \(sourceImage.height)")
-}
-guard let tile = sourceImage.cropping(to: sourceTileRect) else {
-    fail("couldn’t crop the icon tile from the source")
 }
 
 func makeIcon(size: Int) -> CGImage? {
@@ -84,7 +75,7 @@ func makeIcon(size: Int) -> CGImage? {
                           transform: nil)
     context.addPath(bodyPath)
     context.clip()
-    context.draw(tile, in: body)
+    context.draw(sourceImage, in: CGRect(x: 0, y: 0, width: canvas, height: canvas))
     return context.makeImage()
 }
 
