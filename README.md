@@ -27,13 +27,13 @@ Requires macOS 14 or later.
   as the source is valid. Invalid intermediate autosaves still reach disk.
   If you enter View with invalid JSON, an inline state explains the error and
   offers a **Go to Edit** button.
-- **Cycle indentation with Format** — the toolbar's single-chevron control
-  reformats the whole document to 4 spaces (`chevron.right`) or 2 spaces
-  (`chevron.left`) on the next press. Its help text includes the current
-  width, and its accessibility label names the next width, for example
-  **Format with 4 spaces**. The choice is remembered per document. Format is
-  disabled while the JSON is invalid. In Edit the rewrite is one undoable
-  action; in View the tree re-renders from the formatted source.
+- **Indent control** — the toolbar's **Indent** button carries a single
+  chevron and reformats the whole document to 4 spaces (`chevron.right`) or
+  2 spaces (`chevron.left`) on the next press. Its help text includes the
+  current width, and its accessibility label names the next width, for
+  example **Format with 4 spaces**. The choice is remembered per document.
+  Format is disabled while the JSON is invalid. In Edit the rewrite is one
+  undoable action; in View the tree re-renders from the formatted source.
 - **Data stays intact** — object member order, array order, duplicate keys,
   string values and the exact source spelling of numbers are preserved.
   Numbers never round-trip through floating point.
@@ -56,6 +56,8 @@ Requires macOS 14 or later.
 - **Comfortable around the edges** — text size from 12 to 24 px, System/Light/
   Dark appearance, a hideable sidebar (`⌃⌘S`), drag-and-drop, and
   restoration of the last file or folder through app-scoped security bookmarks.
+  Cobalt-blue accents, buttons, borders, the app icon and the top-bar mark
+  distinguish Briff Jason from Briff Markdown; validation errors stay red.
 - **Sample Vault** — **Explore the Sample Vault** opens six valid JSON files
   covering nesting, arrays, strings and escapes, Unicode, large and unusual
   numbers, booleans, `null` and empty containers.

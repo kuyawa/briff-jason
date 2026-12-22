@@ -19,7 +19,7 @@ extension Color {
     }
 }
 
-/// The native chrome's colours. The dark side is deep navy with vermilion
+/// The native chrome's colours. The dark side is deep navy with cobalt
 /// accents; the light side is warm drafting paper so reading data feels calm.
 struct AppPalette {
     let scheme: ColorScheme
@@ -55,15 +55,15 @@ struct AppPalette {
     }
 
     var border: Color {
-        isDark ? Color(hex: 0x1E2A3B) : Color(hex: 0xDFD8CD)
+        isDark ? Color(hex: 0x1F2E44) : Color(hex: 0xD4DDEA)
     }
 
     var borderSubtle: Color {
-        isDark ? Color(hex: 0x182333) : Color(hex: 0xEAE4DB)
+        isDark ? Color(hex: 0x1A2639) : Color(hex: 0xE3E9F1)
     }
 
     var borderStrong: Color {
-        isDark ? Color(hex: 0x304057) : Color(hex: 0xC8C0B2)
+        isDark ? Color(hex: 0x37537A) : Color(hex: 0xA9BBD3)
     }
 
     var text: Color {
@@ -83,15 +83,15 @@ struct AppPalette {
     }
 
     var accent: Color {
-        isDark ? Color(hex: 0xEE3348) : Color(hex: 0xD52B42)
+        isDark ? Color(hex: 0x3371EE) : Color(hex: 0x2B64D5)
     }
 
     var accentHover: Color {
-        isDark ? Color(hex: 0xFF4B5F) : Color(hex: 0xBD2136)
+        isDark ? Color(hex: 0x4C86FF) : Color(hex: 0x1F4FB8)
     }
 
     var accentSoft: Color {
-        isDark ? Color(hex: 0x2C1922) : Color(hex: 0xF9E7E9)
+        isDark ? Color(hex: 0x172747) : Color(hex: 0xE5EDFF)
     }
 
     var onAccent: Color { .white }

@@ -82,26 +82,14 @@ struct TopBarView: View {
         }
     }
 
-    /// A single chevron whose direction is the width the next press will apply:
-    /// right for 4 spaces, left for 2. The tooltip, value, and accessibility
-    /// label spell out both the next action and the current indentation.
+    /// An Indent control with a single chevron: right for 4 spaces, left for 2.
+    /// The tooltip, value, and accessibility label spell out both the next
+    /// action and the current indentation.
     private var formatButton: some View {
         Button {
             model.formatSelectedDocument()
         } label: {
-            Image(systemName: model.formatSymbolName)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(model.canFormatSelectedDocument ? palette.text.opacity(0.9) : palette.muted)
-                .frame(width: 29, height: 29)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(palette.field)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(palette.border, lineWidth: 1)
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            documentActionLabel(systemName: model.formatSymbolName, title: "Indent")
         }
         .buttonStyle(.plain)
         .disabled(!model.canFormatSelectedDocument)
