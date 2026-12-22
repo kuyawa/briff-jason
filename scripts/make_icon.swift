@@ -17,7 +17,7 @@ import UniformTypeIdentifiers
 //
 //     swift scripts/make_icon.swift /path/to/appicon.jpg
 //
-// The source is a 1024 square whose rounded tile occupies x/y 60…963.
+// The source is a 1024 square whose artwork area occupies x/y 60…963.
 // macOS Big Sur through Sequoia’s standard app-icon grid puts an 824px body
 // in the center of a 1024px canvas, leaving a 100px gutter. The body uses a
 // 185.4px corner radius, and the gutter is fully transparent. The same grid
@@ -40,9 +40,9 @@ let canvas: CGFloat = 1024
 let body = CGRect(x: 100, y: 100, width: 824, height: 824)
 let cornerRadius: CGFloat = 185.4
 
-// The tile already drawn in the supplied 1024px artwork (x/y 60…963).
-// Cropping to this before placing it into the Apple grid removes its original
-// gutter and lets us supply a clean transparent gutter at the standard size.
+// The artwork area of the supplied 1024px source (x/y 60…963). Cropping to
+// this before placing it into the Apple grid gives us a clean transparent
+// gutter at the standard size.
 let sourceTileRect = CGRect(x: 60, y: 60, width: 904, height: 904)
 
 func fail(_ message: String) -> Never {

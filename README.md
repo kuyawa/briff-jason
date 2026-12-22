@@ -114,7 +114,8 @@ archive, notarization or UI test run was performed.
 
 The app icon and top-bar mark are generated from
 [`Design/AppIconSource.jpg`](Design/AppIconSource.jpg) on Apple’s 824-on-1024
-macOS icon grid:
+macOS icon grid. The mark is a solid cobalt-blue arrowhead pointing right,
+followed closely by an off-white right chevron, on the app’s dark navy tile:
 
 ```bash
 swift scripts/make_icon.swift
