@@ -205,15 +205,16 @@ struct TopBarView: View {
             HStack(spacing: 5) {
                 Text(document.fileName)
                     .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(palette.text)
+                    .foregroundStyle(document.isDirty ? palette.warning : palette.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
 
                 if document.isDirty {
-                    Circle()
-                        .fill(palette.warning)
-                        .frame(width: 5, height: 5)
+                    Text("*")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(palette.warning)
                         .accessibilityLabel("Unsaved changes")
+                        .accessibilityIdentifier("document-dirty-indicator")
                 }
             }
 
@@ -224,7 +225,7 @@ struct TopBarView: View {
                 .truncationMode(.middle)
         }
         .frame(maxWidth: 188, alignment: .leading)
-        .help("\(document.fileName) · \(document.url.path)")
+        .help("\(document.fileName)\(document.isDirty ? " — Unsaved changes" : "") · \(document.url.path)")
     }
 
     private var modeSwitch: some View {

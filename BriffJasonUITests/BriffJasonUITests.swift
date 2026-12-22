@@ -173,9 +173,11 @@ final class BriffJasonUITests: XCTestCase {
         waitFor(element("json-tree-view"), "Valid JSON should return to the tree")
         XCTAssertTrue(element("mode-view").isSelected)
         XCTAssertFalse(element("format-document").isEnabled)
+        element("save-document").click()
+        waitForLabel("All changes saved", on: element("save-status"))
     }
 
-    func testSingleJSONFileRoundTripAndAutosave() throws {
+    func testSingleJSONFileRoundTripAndExplicitSave() throws {
         let fixtureDirectory = Self.outputDirectory
             .appendingPathComponent("fixtures", isDirectory: true)
             .appendingPathComponent("run-\(UUID().uuidString)", isDirectory: true)
@@ -196,12 +198,19 @@ final class BriffJasonUITests: XCTestCase {
         waitFor(editor, "The pencil should open the source editor")
         editor.click()
         app.typeKey("a", modifierFlags: [.command])
-        let edited = "{\"title\":\"Edit UI test\",\"items\":[1,2,3],\"autosaved\":true}"
+        let edited = "{\"title\":\"Edit UI test\",\"items\":[1,2,3],\"savedExplicitly\":true}"
         app.typeText(edited)
         XCTAssertFalse(element("json-validation-message").exists)
+        waitFor(element("document-dirty-indicator"),
+                "The yellow filename asterisk should mark unsaved content")
 
         element("mode-view").click()
         waitFor(element("json-tree-view"), "Valid edits should appear in the tree")
+        XCTAssertEqual(try String(contentsOf: fixture, encoding: .utf8), original,
+                       "Switching to View must not write the edited source")
+        element("save-document").click()
+        waitForLabel("All changes saved", on: element("save-status"))
+        waitForDisappearance(element("document-dirty-indicator"))
         let deadline = Date().addingTimeInterval(6)
         var saved = ""
         while Date() < deadline {

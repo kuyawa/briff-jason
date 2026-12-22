@@ -59,19 +59,6 @@ final class AppModelTests: XCTestCase {
                        "Folder documents did not finish loading within \(timeout)s")
     }
 
-    @discardableResult
-    private func waitUntil(
-        timeout: TimeInterval = 4,
-        _ condition: @escaping () -> Bool
-    ) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return condition()
-    }
-
     func testOpenFolderShowsCardsAndShowsTheFirstSortedFile() async throws {
         let root = try makeLibrary()
         let model = makeModel()
@@ -172,7 +159,7 @@ final class AppModelTests: XCTestCase {
                           "Selecting the same card again should still ask the tree to start all-open")
     }
 
-    func testAutosaveWritesTheEditedSourceAfterTheDebounce() async throws {
+    func testTypedEditStaysInMemoryUntilExplicitSave() async throws {
         let root = try makeLibrary()
         let model = makeModel()
         model.openFolder(root)
@@ -188,15 +175,20 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.saveState, .editing)
         XCTAssertNil(model.selectedDocument?.validationError)
 
-        let finished = await waitUntil(timeout: 5) {
-            model.selectedDocument?.isDirty == false && model.saveState == .saved
-        }
-        XCTAssertTrue(finished)
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(try String(contentsOf: alphaURL, encoding: .utf8),
+                       #"{"name":"Alpha","items":[1,2,3]}"#)
+        XCTAssertTrue(model.selectedDocument?.isDirty == true)
+        XCTAssertEqual(model.saveState, .editing)
+
+        XCTAssertTrue(model.saveSelectedNow())
         XCTAssertEqual(try String(contentsOf: alphaURL, encoding: .utf8), changed)
         XCTAssertEqual(model.selectedDocument?.content, changed)
+        XCTAssertFalse(model.selectedDocument?.isDirty ?? true)
+        XCTAssertEqual(model.saveState, .saved)
     }
 
-    func testSelectingAnotherFileFlushesPendingEditsAndSwitchesToView() async throws {
+    func testSelectingAnotherFileKeepsPendingEditsAndDirtyState() async throws {
         let root = try makeLibrary()
         let model = makeModel()
         model.openFolder(root)
@@ -210,13 +202,25 @@ final class AppModelTests: XCTestCase {
         model.selectDocument(zeta.id)
 
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("alpha.json"),
-                                  encoding: .utf8), changed)
+                                  encoding: .utf8), #"{"name":"Alpha","items":[1,2,3]}"#)
         XCTAssertEqual(model.selectedDocument?.relativePath, "zeta.json")
         XCTAssertEqual(model.mode, .view)
-        XCTAssertFalse(model.documents.first { $0.id == alphaID }!.isDirty)
+        XCTAssertEqual(model.saveState, .saved)
+        let alpha = try XCTUnwrap(model.documents.first { $0.id == alphaID })
+        XCTAssertTrue(alpha.isDirty)
+        XCTAssertEqual(alpha.content, changed)
+        XCTAssertTrue(model.hasUnsavedChanges)
+
+        model.selectDocument(alphaID)
+        XCTAssertEqual(model.selectedDocument?.content, changed)
+        XCTAssertEqual(model.mode, .view)
+        XCTAssertEqual(model.saveState, .editing)
+        XCTAssertTrue(model.saveSelectedNow())
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("alpha.json"),
+                                  encoding: .utf8), changed)
     }
 
-    func testSwitchingBackToViewFlushesEdits() async throws {
+    func testSwitchingBackToViewKeepsPendingEditsWithoutSaving() async throws {
         let root = try makeLibrary()
         let model = makeModel()
         model.openFolder(root)
@@ -230,12 +234,14 @@ final class AppModelTests: XCTestCase {
 
         XCTAssertEqual(model.mode, .view)
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("alpha.json"),
-                                  encoding: .utf8), changed)
-        XCTAssertEqual(model.saveState, .saved)
+                                  encoding: .utf8), #"{"name":"Alpha","items":[1,2,3]}"#)
+        XCTAssertEqual(model.selectedDocument?.content, changed)
+        XCTAssertTrue(model.selectedDocument?.isDirty ?? false)
+        XCTAssertEqual(model.saveState, .editing)
         XCTAssertEqual(model.selectedDocument?.validationError, nil)
     }
 
-    func testInvalidIntermediateTextIsAutosavedAndShowsInTheStatusState() async throws {
+    func testInvalidIntermediateTextStaysUnsavedUntilExplicitSave() async throws {
         let root = try makeLibrary()
         let model = makeModel()
         model.openFile(root.appendingPathComponent("alpha.json"))
@@ -255,12 +261,17 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedDocument?.outline.structureSummary, "Invalid JSON")
         XCTAssertFalse(model.canFormatSelectedDocument)
 
-        let savedInvalid = await waitUntil(timeout: 5) {
-            model.selectedDocument?.isDirty == false && model.saveState == .saved
-        }
-        XCTAssertTrue(savedInvalid, "Normal autosave should still persist an invalid intermediate edit")
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("alpha.json"),
+                                  encoding: .utf8), #"{"name":"Alpha","items":[1,2,3]}"#)
+        XCTAssertTrue(model.selectedDocument?.isDirty == true)
+        XCTAssertEqual(model.saveState, .editing)
+
+        XCTAssertTrue(model.saveSelectedNow())
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("alpha.json"),
                                   encoding: .utf8), invalid)
+        XCTAssertFalse(model.selectedDocument?.isDirty ?? true)
+        XCTAssertEqual(model.saveState, .saved)
         XCTAssertNotNil(model.selectedDocument?.validationError)
 
         model.setMode(.view)
@@ -667,13 +678,12 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
         XCTAssertEqual(model.selectedDocument?.content, fourSource)
 
-        // Indent is an in-memory preview: waiting past the normal autosave
-        // debounce must leave the original file untouched.
+        // Formatting is in-memory just like typing: waiting must leave the
+        // original file untouched.
         try await Task.sleep(for: .milliseconds(900))
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
         XCTAssertEqual(model.saveState, .editing)
         XCTAssertTrue(model.selectedDocument?.isDirty == true)
-        XCTAssertTrue(model.selectedDocument?.hasDeferredFormattingChanges == true)
 
         // Switching to View must not flush a formatting-only edit either.
         model.setMode(.view)
@@ -686,7 +696,6 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), fourSource)
         XCTAssertEqual(model.saveState, .saved)
         XCTAssertFalse(model.selectedDocument?.isDirty ?? true)
-        XCTAssertFalse(model.selectedDocument?.hasDeferredFormattingChanges ?? true)
     }
 
     func testIndentPreviewIsDiscardedOnCloseWithoutSaving() async throws {
@@ -705,25 +714,29 @@ final class AppModelTests: XCTestCase {
         XCTAssertNotEqual(formatted, source)
         XCTAssertTrue(model.selectedDocument?.isDirty ?? false)
 
-        // Neither time nor a simulated app-close flush may overwrite the file.
+        // Neither time nor closing without choosing Save may overwrite the file.
         try await Task.sleep(for: .milliseconds(900))
-        model.flushAutosave()
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
         XCTAssertEqual(model.saveState, .editing)
 
+        var prompts: [[String]] = []
+        model.unsavedChangesResponder = { names in
+            prompts.append(names)
+            return .discard
+        }
         model.closeDocument()
+        XCTAssertEqual(prompts, [["compact.json"]])
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
         XCTAssertTrue(model.documents.isEmpty)
 
         XCTAssertTrue(model.openFile(file))
         XCTAssertEqual(model.selectedDocument?.content, source)
         XCTAssertEqual(model.selectedDocument?.isDirty, false)
-        XCTAssertEqual(model.selectedDocument?.hasDeferredFormattingChanges, false)
     }
 
-    func testTextEditAfterIndentClearsDeferredFormattingAndAutosaves() async throws {
+    func testTextEditAfterIndentAlsoWaitsForExplicitSave() async throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BriffJasonResumeAutosave-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BriffJasonTypedAfterFormat-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("data.json")
@@ -734,19 +747,140 @@ final class AppModelTests: XCTestCase {
         let id = try XCTUnwrap(model.selectedDocumentID)
         model.setMode(.edit)
         XCTAssertTrue(model.formatSelectedDocument())
-        XCTAssertTrue(model.selectedDocument?.hasDeferredFormattingChanges ?? false)
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
 
         let formatted = try XCTUnwrap(model.selectedDocument?.content)
         let edited = formatted.trimmingCharacters(in: .newlines) + "\n\n"
         model.updateSource(for: id, text: edited)
-        XCTAssertFalse(model.selectedDocument?.hasDeferredFormattingChanges ?? true)
+        XCTAssertTrue(model.selectedDocument?.isDirty ?? false)
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), source)
+        XCTAssertEqual(model.saveState, .editing)
 
-        let saved = await waitUntil(timeout: 5) {
-            model.selectedDocument?.isDirty == false && model.saveState == .saved
-        }
-        XCTAssertTrue(saved, "Typing after an Indent preview should resume normal autosave")
+        XCTAssertTrue(model.saveSelectedNow())
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), edited)
+        XCTAssertEqual(model.saveState, .saved)
+    }
+
+    func testOpeningAnotherFilePromptsAndRespectsCancelDiscardAndSave() throws {
+        let root = try makeLibrary()
+        let alphaURL = root.appendingPathComponent("alpha.json")
+        let zetaURL = root.appendingPathComponent("zeta.json")
+        let originalAlpha = #"{"name":"Alpha","items":[1,2,3]}"#
+        let model = makeModel()
+        XCTAssertTrue(model.openFile(alphaURL))
+        model.setMode(.edit)
+        let alphaID = try XCTUnwrap(model.selectedDocumentID)
+        let changedAlpha = #"{"name":"Alpha","pending":true}"#
+        model.updateSource(for: alphaID, text: changedAlpha)
+
+        var prompts: [[String]] = []
+        var decision: UnsavedChangesDecision = .cancel
+        model.unsavedChangesResponder = { names in
+            prompts.append(names)
+            return decision
+        }
+
+        XCTAssertFalse(model.openFile(zetaURL))
+        XCTAssertEqual(model.selectedDocument?.url.standardizedFileURL,
+                       alphaURL.standardizedFileURL)
+        XCTAssertEqual(model.selectedDocument?.content, changedAlpha)
+        XCTAssertEqual(try String(contentsOf: alphaURL, encoding: .utf8), originalAlpha)
+
+        decision = .discard
+        XCTAssertTrue(model.openFile(zetaURL))
+        XCTAssertEqual(model.selectedDocument?.url.standardizedFileURL,
+                       zetaURL.standardizedFileURL)
+        XCTAssertEqual(try String(contentsOf: alphaURL, encoding: .utf8), originalAlpha)
+        model.setMode(.edit)
+        let zetaID = try XCTUnwrap(model.selectedDocumentID)
+        let changedZeta = #"{"name":"Zeta","pending":true}"#
+        model.updateSource(for: zetaID, text: changedZeta)
+
+        decision = .save
+        XCTAssertTrue(model.openFile(alphaURL))
+        XCTAssertEqual(try String(contentsOf: zetaURL, encoding: .utf8), changedZeta)
+        XCTAssertEqual(model.selectedDocument?.url.standardizedFileURL,
+                       alphaURL.standardizedFileURL)
+        XCTAssertEqual(model.selectedDocument?.content, originalAlpha)
+        XCTAssertFalse(model.selectedDocument?.isDirty ?? true)
+        XCTAssertEqual(prompts, [["alpha.json"], ["alpha.json"], ["zeta.json"]])
+    }
+
+    func testCloseDocumentPromptsToSaveAllDirtyFiles() async throws {
+        let root = try makeLibrary()
+        let model = makeModel()
+        model.openFolder(root)
+        await waitForScan(model)
+        let alpha = try XCTUnwrap(model.documents.first { $0.relativePath == "alpha.json" })
+        let zeta = try XCTUnwrap(model.documents.first { $0.relativePath == "zeta.json" })
+        let changedAlpha = #"{"name":"Alpha","savedByClose":true}"#
+        let changedZeta = #"{"name":"Zeta","savedByClose":true}"#
+
+        model.setMode(.edit)
+        model.updateSource(for: alpha.id, text: changedAlpha)
+        model.selectDocument(zeta.id)
+        model.setMode(.edit)
+        model.updateSource(for: zeta.id, text: changedZeta)
+        XCTAssertEqual(model.documents.filter(\.isDirty).count, 2)
+        XCTAssertEqual(model.saveState, .editing)
+
+        var prompts: [[String]] = []
+        model.unsavedChangesResponder = { names in
+            prompts.append(names)
+            return .save
+        }
+        model.closeDocument()
+
+        XCTAssertEqual(prompts.count, 1)
+        XCTAssertEqual(prompts.first?.sorted(), ["alpha.json", "zeta.json"])
+        XCTAssertEqual(try String(contentsOf: alpha.url, encoding: .utf8), changedAlpha)
+        XCTAssertEqual(try String(contentsOf: zeta.url, encoding: .utf8), changedZeta)
+        XCTAssertTrue(model.documents.isEmpty)
+        XCTAssertEqual(model.saveState, .idle)
+    }
+
+    func testClosingWindowAndTerminationPromptForUnsavedChanges() throws {
+        let root = try makeLibrary()
+        let file = root.appendingPathComponent("alpha.json")
+        let original = #"{"name":"Alpha","items":[1,2,3]}"#
+        let model = makeModel()
+        XCTAssertTrue(model.openFile(file))
+        let id = try XCTUnwrap(model.selectedDocumentID)
+        model.setMode(.edit)
+        let changed = #"{"name":"Alpha","beforeClose":true}"#
+        model.updateSource(for: id, text: changed)
+
+        var prompts: [[String]] = []
+        var decision: UnsavedChangesDecision = .cancel
+        model.unsavedChangesResponder = { names in
+            prompts.append(names)
+            return decision
+        }
+
+        XCTAssertEqual(model.reviewUnsavedChangesForTermination(), .terminateCancel)
+        XCTAssertEqual(prompts.count, 1)
+        XCTAssertTrue(model.selectedDocument?.isDirty ?? false)
+        XCTAssertFalse(model.shouldAllowWindowClose())
+        XCTAssertEqual(prompts.count, 2)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), original)
+
+        decision = .save
+        XCTAssertTrue(model.shouldAllowWindowClose())
+        XCTAssertEqual(prompts.count, 3)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), changed)
+        XCTAssertFalse(model.selectedDocument?.isDirty ?? true)
+
+        let discarded = #"{"name":"Alpha","discardMe":true}"#
+        model.updateSource(for: id, text: discarded)
+        decision = .discard
+        XCTAssertTrue(model.shouldAllowWindowClose())
+        XCTAssertEqual(prompts.count, 4)
+        // The termination that follows the approved window close must not ask
+        // a second time, even though the discarded in-memory text is dirty.
+        XCTAssertEqual(model.reviewUnsavedChangesForTermination(), .terminateNow)
+        XCTAssertEqual(prompts.count, 4)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), changed)
     }
 
     func testIndentPrettyPrintsOneLineJSONWithFourSpacesEvenAfterFourSpaceMode() throws {

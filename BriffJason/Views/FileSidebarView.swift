@@ -291,9 +291,9 @@ private struct ThumbnailCard: View {
                     Spacer(minLength: 4)
 
                     if document.isDirty {
-                        Circle()
-                            .fill(palette.warning)
-                            .frame(width: 4.5, height: 4.5)
+                        Text("*")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(palette.warning)
                             .accessibilityLabel("Unsaved changes")
                     }
 

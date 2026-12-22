@@ -50,6 +50,12 @@ enum SaveState: Equatable, Sendable {
     case failed
 }
 
+enum UnsavedChangesDecision: Equatable, Sendable {
+    case save
+    case discard
+    case cancel
+}
+
 enum AppAlertKind: Equatable, Sendable {
     case message
     case confirmDefaultJSONApp
@@ -81,6 +87,9 @@ final class AppModel {
     var alert: AppAlert?
     var saveState: SaveState = .idle
     var scanFailureCount = 0
+    /// Tests can replace the modal Save / Don't Save / Cancel prompt. A nil
+    /// responder uses the standard macOS alert in the real app.
+    @ObservationIgnored var unsavedChangesResponder: (([String]) -> UnsavedChangesDecision)?
     /// Changes whenever a document is opened or selected so the tree can reset
     /// its expansion state to all-open, even when the same document is chosen again.
     var treeResetToken = UUID()
@@ -88,10 +97,11 @@ final class AppModel {
     private let defaults: UserDefaults
     private let launchArguments: [String]
     private var didBootstrap = false
-    private var autosaveTask: Task<Void, Never>?
     private var scanTask: Task<Void, Never>?
     private var scanToken: UUID?
     private var isSettingDefaultJSONApp = false
+    @ObservationIgnored private var isTerminationInProgress = false
+    @ObservationIgnored private var isWindowCloseApproved = false
 
     private enum DefaultsKey {
         static let theme = "BriffJason.appearance"
@@ -465,7 +475,6 @@ final class AppModel {
     // MARK: - Opening
 
     func openFilePanel() {
-        flushAutosave()
         let panel = NSOpenPanel()
         panel.title = "Open JSON File"
         panel.message = "Choose a JSON file to view or edit."
@@ -484,7 +493,6 @@ final class AppModel {
     }
 
     func openFolderPanel() {
-        flushAutosave()
         let panel = NSOpenPanel()
         panel.title = "Open Folder"
         panel.message = "Choose a folder. Its top-level .json files will appear as cards on the left."
@@ -504,7 +512,6 @@ final class AppModel {
     /// Presents a save panel for a new JSON file, starting in the last
     /// folder used if there is one.
     func newDocument() {
-        flushAutosave()
         let panel = NSSavePanel()
         panel.title = "New JSON File"
         panel.message = "Choose a name and location for the new file."
@@ -526,7 +533,6 @@ final class AppModel {
     /// opens as a single file.
     @discardableResult
     func createNewDocument(at rawURL: URL) -> Bool {
-        flushAutosave()
         var destination = rawURL.standardizedFileURL
         if destination.pathExtension.isEmpty {
             destination = destination.appendingPathExtension(JSONFileSupport.fileExtension)
@@ -536,6 +542,7 @@ final class AppModel {
                          "Use a JSON file name ending in .json.")
             return false
         }
+        guard confirmLeavingUnsavedChanges() else { return false }
         beginAccessingSecurityScopedResource(destination)
 
         do {
@@ -547,9 +554,9 @@ final class AppModel {
         }
 
         if let folderURL, Self.fileIsDirectlyInFolder(destination, folderURL) {
-            openFolder(folderURL, selecting: destination, preferredMode: .edit)
+            loadFolder(folderURL, selecting: destination, preferredMode: .edit)
         } else {
-            guard openFile(destination) else { return false }
+            guard loadSingleFile(destination) else { return false }
             setMode(.edit)
         }
         return true
@@ -608,7 +615,11 @@ final class AppModel {
 
     @discardableResult
     func openFile(_ url: URL) -> Bool {
-        flushAutosave()
+        guard confirmLeavingUnsavedChanges() else { return false }
+        return loadSingleFile(url)
+    }
+
+    private func loadSingleFile(_ url: URL) -> Bool {
         cancelScan()
         beginAccessingSecurityScopedResource(url)
         do {
@@ -635,7 +646,21 @@ final class AppModel {
         keepViewState: Bool = false,
         preferredMode: ViewMode? = nil
     ) {
-        flushAutosave()
+        guard confirmLeavingUnsavedChanges() else { return }
+        loadFolder(
+            url,
+            selecting: preferredSelection,
+            keepViewState: keepViewState,
+            preferredMode: preferredMode
+        )
+    }
+
+    private func loadFolder(
+        _ url: URL,
+        selecting preferredSelection: URL? = nil,
+        keepViewState: Bool = false,
+        preferredMode: ViewMode? = nil
+    ) {
         cancelScan()
         beginAccessingSecurityScopedResource(url)
 
@@ -756,7 +781,7 @@ final class AppModel {
     }
 
     private func openScatteredFiles(_ urls: [URL]) {
-        flushAutosave()
+        guard confirmLeavingUnsavedChanges() else { return }
         cancelScan()
         for url in urls {
             beginAccessingSecurityScopedResource(url)
@@ -823,7 +848,7 @@ final class AppModel {
     }
 
     func closeDocument() {
-        flushAutosave()
+        guard confirmLeavingUnsavedChanges() else { return }
         cancelScan()
         endAccessingSecurityScopedResources()
         documents = []
@@ -847,7 +872,6 @@ final class AppModel {
 
     func selectDocument(_ id: UUID) {
         guard let document = documents.first(where: { $0.id == id }) else { return }
-        flushAutosave()
         selectedDocumentID = document.id
         mode = .view
         saveState = document.isDirty ? .editing : .saved
@@ -861,44 +885,24 @@ final class AppModel {
     func setMode(_ newMode: ViewMode) {
         if newMode == .edit, !isSelectedDocumentReady { return }
         guard newMode != mode else { return }
-        if newMode == .view { flushAutosave() }
         mode = newMode
     }
 
     // MARK: - Editing and saving
 
-    func updateSource(for id: UUID, text: String, autosave: Bool = true) {
+    func updateSource(for id: UUID, text: String) {
         guard let index = documents.firstIndex(where: { $0.id == id }) else { return }
         guard documents[index].isLoaded else { return }
         guard documents[index].content != text else { return }
 
         documents[index].replaceContent(with: text)
-        if autosave {
-            documents[index].hasDeferredFormattingChanges = false
-        } else if documents[index].isDirty {
-            documents[index].hasDeferredFormattingChanges = true
-        }
-        if documents[index].isDirty {
-            saveState = .editing
-            if autosave {
-                scheduleAutosave(for: id)
-            } else {
-                autosaveTask?.cancel()
-                autosaveTask = nil
-            }
-        } else {
-            autosaveTask?.cancel()
-            autosaveTask = nil
-            saveState = .saved
-            documents[index].hasDeferredFormattingChanges = false
-        }
+        saveState = documents[index].isDirty ? .editing : .saved
     }
 
-    /// Re-emits the whole document with the next indentation style. The result
-    /// is an in-memory preview: it marks the editor dirty but never autosaves
-    /// or flushes to disk until the user explicitly clicks Save. The editor
-    /// coordinator turns same-document external replacements into one undoable
-    /// edit.
+    /// Re-emits the whole document with the next indentation style and marks
+    /// it dirty. Like typed edits, this remains in memory until explicit Save.
+    /// The editor coordinator turns same-document external replacements into
+    /// one undoable edit.
     @discardableResult
     func formatSelectedDocument() -> Bool {
         guard mode == .edit,
@@ -922,7 +926,7 @@ final class AppModel {
 
         documents[index].indentation = target
         if formatted != documents[index].content {
-            updateSource(for: id, text: formatted, autosave: false)
+            updateSource(for: id, text: formatted)
         }
         return true
     }
@@ -941,23 +945,8 @@ final class AppModel {
         }
     }
 
-    private func scheduleAutosave(for id: UUID) {
-        autosaveTask?.cancel()
-        autosaveTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: .milliseconds(650))
-            } catch {
-                return
-            }
-            guard let self, !Task.isCancelled else { return }
-            _ = self.saveDocument(id)
-        }
-    }
-
     @discardableResult
     func saveSelectedNow() -> Bool {
-        autosaveTask?.cancel()
-        autosaveTask = nil
         guard let id = selectedDocumentID else { return true }
         if self.documents.first(where: { $0.id == id })?.isDirty == true {
             return saveDocument(id)
@@ -968,13 +957,87 @@ final class AppModel {
 
     func printDocument() {
         guard canPrintSelectedDocument, let document = selectedDocument else { return }
-        flushAutosave()
         _ = JSONPrinting.print(document, mode: mode)
     }
 
-    func flushAutosave() {
-        if selectedDocument?.hasDeferredFormattingChanges == true { return }
-        _ = saveSelectedNow()
+    // MARK: - Unsaved changes
+
+    var hasUnsavedChanges: Bool {
+        documents.contains { $0.isDirty }
+    }
+
+    /// Asks how to handle dirty documents. A test responder replaces the
+    /// blocking NSAlert; the real app uses the standard three-button warning.
+    private func askHowToHandleUnsavedChanges() -> UnsavedChangesDecision {
+        let names = documents.filter(\.isDirty).map(\.fileName)
+        precondition(!names.isEmpty)
+        if let unsavedChangesResponder {
+            return unsavedChangesResponder(names)
+        }
+
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = names.count == 1
+            ? "Save changes to “\(names[0])”?"
+            : "Do you want to save the changes made to \(names.count) documents?"
+        alert.informativeText = "Your changes will be lost if you don’t save them."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Don’t Save")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return .save
+        case .alertThirdButtonReturn: return .discard
+        default: return .cancel
+        }
+    }
+
+    /// Resolves all dirty documents before replacing or closing the workspace.
+    /// Returns false only for Cancel or a failed save.
+    @discardableResult
+    func confirmLeavingUnsavedChanges() -> Bool {
+        let dirtyIDs = documents.filter(\.isDirty).map(\.id)
+        guard !dirtyIDs.isEmpty else { return true }
+        switch askHowToHandleUnsavedChanges() {
+        case .cancel: return false
+        case .discard: return true
+        case .save: return saveDocuments(dirtyIDs)
+        }
+    }
+
+    private func saveDocuments(_ ids: [UUID]) -> Bool {
+        for id in ids {
+            if !saveDocument(id) { return false }
+        }
+        return true
+    }
+
+    /// Called by the title-bar close-button handler before it closes the window.
+    /// Returning true after a discarded decision also approves the app
+    /// termination that follows the last window closing.
+    func shouldAllowWindowClose() -> Bool {
+        if isTerminationInProgress || isWindowCloseApproved { return true }
+        guard confirmLeavingUnsavedChanges() else { return false }
+        if hasUnsavedChanges { isWindowCloseApproved = true }
+        return true
+    }
+
+    /// Called from AppKit's termination hook, including Cmd-Q. This covers the
+    /// case where the user quits without first closing the window.
+    func reviewUnsavedChangesForTermination() -> NSApplication.TerminateReply {
+        if isTerminationInProgress || isWindowCloseApproved { return .terminateNow }
+        let dirtyIDs = documents.filter(\.isDirty).map(\.id)
+        guard !dirtyIDs.isEmpty else { return .terminateNow }
+        switch askHowToHandleUnsavedChanges() {
+        case .cancel:
+            return .terminateCancel
+        case .discard:
+            isTerminationInProgress = true
+            return .terminateNow
+        case .save:
+            guard saveDocuments(dirtyIDs) else { return .terminateCancel }
+            isTerminationInProgress = true
+            return .terminateNow
+        }
     }
 
     @discardableResult
@@ -982,7 +1045,6 @@ final class AppModel {
         guard let index = documents.firstIndex(where: { $0.id == id }) else { return false }
         let document = documents[index]
         guard document.isDirty else {
-            documents[index].hasDeferredFormattingChanges = false
             if selectedDocumentID == id { saveState = .saved }
             return true
         }
@@ -993,7 +1055,6 @@ final class AppModel {
             if let latest = documents.firstIndex(where: { $0.id == id }) {
                 documents[latest].savedContent = document.content
                 documents[latest].modifiedAt = Date()
-                documents[latest].hasDeferredFormattingChanges = false
             }
             if selectedDocumentID == id { saveState = .saved }
             return true

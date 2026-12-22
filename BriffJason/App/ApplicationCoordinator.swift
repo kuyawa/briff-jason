@@ -34,8 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ExternalOpenCoordinator.shared.deliver(urls)
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        ExternalOpenCoordinator.shared.model?.flushAutosave()
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let model = ExternalOpenCoordinator.shared.model else { return .terminateNow }
+        return model.reviewUnsavedChangesForTermination()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

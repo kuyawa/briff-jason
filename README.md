@@ -3,8 +3,9 @@
 Briff Jason is a native macOS app for viewing and editing JSON files. Open one
 file for a focused read, or open a folder to browse its top-level JSON files in
 a searchable sidebar of live data cards. View shows an expandable tree without
-JSON punctuation; Edit is the plain JSON source with native undo. Changes save
-automatically.
+JSON punctuation; Edit is the plain JSON source with native undo. Changes are
+written only when you press **Save**. Unsaved content is marked by a yellow
+asterisk beside the filename.
 
 Requires macOS 14 or later.
 
@@ -24,9 +25,9 @@ Requires macOS 14 or later.
   In Edit, a red validation message appears at the right of the existing
   status bar (beside the separate save indicator) with a line, column and
   useful reason, such as `Line 4, column 9 — expected ','`. It clears as soon
-  as the source is valid. Invalid intermediate autosaves still reach disk.
-  If you enter View with invalid JSON, an inline state explains the error and
-  offers a **Go to Edit** button.
+  as the source is valid. Invalid intermediate edits stay in memory and can
+  still be saved explicitly. If you enter View with invalid JSON, an inline
+  state explains the error and offers a **Go to Edit** button.
 - **Indent / Compact control** — in Edit, one toolbar control cycles the whole
   document through **4 spaces → 2 spaces → single line → 4 spaces**. The icon
   and accessibility label describe the next action: `chevron.right` for
@@ -40,11 +41,11 @@ Requires macOS 14 or later.
   newline); spaces inside strings are data and stay intact. The control is
   disabled in View because it has no visible source to reformat, and disabled
   while the JSON is invalid. In Edit the rewrite is one undoable action.
-  Indent/Compact is an in-memory preview: it marks the document unsaved but
-  does not autosave. Switching to View, selecting another file, closing the
-  document or quitting without Save discards the preview and leaves the
-  original file on disk untouched. Click **Save** to write the formatted
-  content; typing afterward returns to the normal editing/autosave cycle.
+  Like typing, formatting only changes the in-memory document: it marks the
+  filename with a yellow asterisk and leaves the original file untouched.
+  Switching to View or selecting another file keeps those edits pending; close
+  the document, window or app and a **Save / Cancel / Don’t Save** prompt
+  protects them. Click **Save** to write the formatted content.
 - **Data stays intact** — object member order, array order, duplicate keys,
   string values and the exact source spelling of numbers are preserved.
   Numbers never round-trip through floating point.
@@ -60,11 +61,12 @@ Requires macOS 14 or later.
   preview values. Refresh picks up new files.
 - **New, save, print** — **New** (`⌘N`) creates a file seeded with `{}` and
   opens it in Edit. An existing empty file still opens normally and is shown
-  as invalid until it contains a JSON value. Typed edits autosave after the
-  usual short debounce; **Save** (`⌘S`) writes immediately, including a pending
-  Indent/Compact preview. **Print** (`⌘P`) prints the expanded tree in View
-  and the plain source in Edit. Print is disabled for an invalid View (Edit
-  can still print the source).
+  as invalid until it contains a JSON value. Nothing autosaves: typing and
+  formatting wait for **Save** (`⌘S`). Switching files keeps unsaved
+  documents dirty; closing a dirty document, the window or quitting prompts
+  **Save / Cancel / Don’t Save**. **Print** (`⌘P`) prints the expanded tree in
+  View and the plain source in Edit. Print is disabled for an invalid View
+  (Edit can still print the source).
 - **Comfortable around the edges** — text size from 12 to 24 px, System/Light/
   Dark appearance, a hideable sidebar (`⌃⌘S`), drag-and-drop, and
   restoration of the last file or folder through app-scoped security bookmarks.
@@ -163,8 +165,9 @@ To change it later, select a `.json` file in Finder and choose
   for the lazy native view in `BriffJason/Views/JSONTreeView.swift`.
 - `BriffJasonTests/` covers strict parsing, escapes and error locations,
   ordered formatting and number preservation, tree expansion/collapse,
-  outline/search metadata, autosave and recovery, indentation controls, the
-  undoable editor rewrite, printing text and `public.json` registration.
+  outline/search metadata, explicit saves and unsaved-change prompts,
+  indentation controls, the undoable editor rewrite, printing text and
+  `public.json` registration.
 - The old Markdown preview resources, `WKWebView` runtime, Markdown samples and
   preview-runtime tests were removed rather than carried into the fork.
 

@@ -4,11 +4,13 @@ import SwiftUI
 /// Applies the small amount of NSWindow configuration SwiftUI does not expose
 /// for a hidden-title-bar window: autosaved frame, unified background and no
 /// window tabs.
+@MainActor
 struct WindowConfigurator: NSViewRepresentable {
+    let model: AppModel
     let palette: AppPalette
 
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(model: model)
     }
 
     func makeNSView(context: Context) -> NSView {
@@ -28,6 +30,7 @@ struct WindowConfigurator: NSViewRepresentable {
     private func configure(_ window: NSWindow?, coordinator: Coordinator) {
         guard let window, !coordinator.didConfigure else { return }
         coordinator.didConfigure = true
+        coordinator.installCloseButton(on: window)
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.tabbingMode = .disallowed
@@ -63,8 +66,27 @@ struct WindowConfigurator: NSViewRepresentable {
         }
     }
 
-    final class Coordinator {
+    @MainActor
+    final class Coordinator: NSObject {
+        let model: AppModel
         var didConfigure = false
+
+        init(model: AppModel) {
+            self.model = model
+        }
+
+        /// Intercept the title-bar close button before AppKit closes the last
+        /// window: a cancelled termination cannot bring that window back.
+        func installCloseButton(on window: NSWindow) {
+            guard let button = window.standardWindowButton(.closeButton) else { return }
+            button.target = self
+            button.action = #selector(closeButtonPressed(_:))
+        }
+
+        @objc private func closeButtonPressed(_ sender: NSButton) {
+            guard model.shouldAllowWindowClose() else { return }
+            sender.window?.close()
+        }
     }
 
     private final class PassthroughView: NSView {

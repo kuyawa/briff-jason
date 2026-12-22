@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 
 struct RootView: View {
@@ -27,7 +26,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(palette.canvas)
-            .background(WindowConfigurator(palette: palette))
+            .background(WindowConfigurator(model: model, palette: palette))
 
             if model.isLoadingFolder {
                 FolderLoadingOverlay(palette: palette)
@@ -70,12 +69,6 @@ struct RootView: View {
         .task {
             model.bootstrap()
             ExternalOpenCoordinator.shared.attach(model)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            model.flushAutosave()
-        }
-        .onDisappear {
-            model.flushAutosave()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("root-view")
