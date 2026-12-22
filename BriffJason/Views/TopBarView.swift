@@ -90,7 +90,11 @@ struct TopBarView: View {
         Button {
             model.formatSelectedDocument()
         } label: {
-            documentActionLabel(systemName: model.formatSymbolName, title: model.formatControlTitle)
+            documentActionLabel(
+                systemName: model.formatSymbolName,
+                title: model.formatControlTitle,
+                fixedWidth: AppLayoutMetrics.formatControlWidth
+            )
         }
         .buttonStyle(.plain)
         .disabled(!model.canFormatSelectedDocument)
@@ -104,7 +108,8 @@ struct TopBarView: View {
     private func documentActionLabel(
         systemName: String,
         title: String,
-        showsChevron: Bool = false
+        showsChevron: Bool = false,
+        fixedWidth: CGFloat? = nil
     ) -> some View {
         HStack(spacing: 5) {
             Image(systemName: systemName)
@@ -119,7 +124,7 @@ struct TopBarView: View {
         }
         .foregroundStyle(palette.text.opacity(0.9))
         .padding(.horizontal, 9)
-        .frame(height: 29)
+        .frame(width: fixedWidth, height: 29)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(palette.field)
