@@ -1,0 +1,34 @@
+[
+  {
+    "label": "safe integer",
+    "value": 9007199254740991
+  },
+  {
+    "label": "beyond double precision",
+    "value": 9007199254740993
+  },
+  {
+    "label": "very large integer",
+    "value": 123456789012345678901234567890
+  },
+  {
+    "label": "scientific notation",
+    "value": 1.25e10
+  },
+  {
+    "label": "negative exponent",
+    "value": 6.62607015e-34
+  },
+  {
+    "label": "trailing zeros",
+    "value": 1.2300
+  },
+  {
+    "label": "negative zero",
+    "value": -0
+  },
+  {
+    "label": "fraction",
+    "value": 0.1
+  }
+]

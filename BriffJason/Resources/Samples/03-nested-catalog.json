@@ -1,0 +1,44 @@
+{
+  "catalog": {
+    "name": "Field Library",
+    "updated": "2026-12-22",
+    "location": {
+      "city": "Caracas",
+      "coordinates": {
+        "latitude": 10.4806,
+        "longitude": -66.9036
+      }
+    },
+    "books": [
+      {
+        "title": "The Shape of Data",
+        "authors": ["Ada Lovelace", "Grace Hopper"],
+        "year": 1843,
+        "available": true,
+        "shelves": [1, 4, 9],
+        "notes": null
+      },
+      {
+        "title": "Plain Text, Precise Numbers",
+        "authors": ["Katherine Johnson"],
+        "year": 1961,
+        "available": false,
+        "shelves": [2, 7],
+        "notes": "Requested by the archive team"
+      },
+      {
+        "title": "A Tree of Everything",
+        "authors": ["Donald Knuth"],
+        "year": 1968,
+        "available": true,
+        "shelves": [3, 8],
+        "notes": null
+      }
+    ],
+    "statistics": {
+      "total": 3,
+      "available": 2,
+      "rating": 4.75
+    }
+  }
+}

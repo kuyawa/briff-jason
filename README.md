@@ -1,0 +1,156 @@
+# <img src="Screenshots/AppIcon-64.png" alt="Briff Jason app icon" width="64" height="64" align="absmiddle"> Briff Jason
+
+Briff Jason is a native macOS app for viewing and editing JSON files. Open one
+file for a focused read, or open a folder to browse its top-level JSON files in
+a searchable sidebar of live data cards. View shows an expandable tree without
+JSON punctuation; Edit is the plain JSON source with native undo. Changes save
+automatically.
+
+Requires macOS 14 or later.
+
+## What it does
+
+- **View as a data tree** — every object, array, member and element is a row,
+  and every container starts expanded when a file is opened or selected.
+  Disclosure controls collapse and expand branches. Keys, values and type
+  labels are shown with hierarchy and color instead of quotation marks,
+  braces, brackets, commas or colons. Empty containers and long strings have
+  quiet, readable presentations.
+- **Edit the plain JSON source** — switch to Edit with the pencil or `⌘2`.
+  The editor is the existing native `NSTextView`: undo, selection, find and
+  input-method behavior are preserved, while smart quotes and substitutions
+  remain off.
+- **Strict, located validation while you type** — there is no syntax popup.
+  In Edit, a red validation message appears at the right of the existing
+  status bar (beside the separate save indicator) with a line, column and
+  useful reason, such as `Line 4, column 9 — expected ','`. It clears as soon
+  as the source is valid. Invalid intermediate autosaves still reach disk.
+  If you enter View with invalid JSON, an inline state explains the error and
+  offers a **Go to Edit** button.
+- **Cycle indentation with Format** — the toolbar's single-chevron control
+  reformats the whole document to 4 spaces (`chevron.right`) or 2 spaces
+  (`chevron.left`) on the next press. Its help text includes the current
+  width, and its accessibility label names the next width, for example
+  **Format with 4 spaces**. The choice is remembered per document. Format is
+  disabled while the JSON is invalid. In Edit the rewrite is one undoable
+  action; in View the tree re-renders from the formatted source.
+- **Data stays intact** — object member order, array order, duplicate keys,
+  string values and the exact source spelling of numbers are preserved.
+  Numbers never round-trip through floating point.
+- **Strict JSON, with top-level scalars** — RFC 8259 syntax with no comments,
+  trailing commas, single-quoted strings, `NaN`, leading-zero numbers or
+  trailing garbage. Object keys must be strings; all six JSON value types
+  work at the top level.
+- **Open and focus** — **Open File…** (`⌘O`) accepts `.json` only. A single
+  file gets the whole window without the sidebar.
+- **Browse a folder** — **Open Folder…** (`⇧⌘O`) scans only the immediate
+  folder for `.json` files (subfolders are not scanned). Cards fill in
+  asynchronously; search covers the filename, path, root summary, keys and
+  preview values. Refresh picks up new files.
+- **New, save, print** — **New** (`⌘N`) creates a file seeded with `{}` and
+  opens it in Edit. An existing empty file still opens normally and is shown
+  as invalid until it contains a JSON value. Edits autosave after the usual
+  short debounce; **Save** (`⌘S`) writes immediately. **Print** (`⌘P`) prints
+  the expanded tree in View and the plain source in Edit. Print is disabled for
+  an invalid View (Edit can still print the source).
+- **Comfortable around the edges** — text size from 12 to 24 px, System/Light/
+  Dark appearance, a hideable sidebar (`⌃⌘S`), drag-and-drop, and
+  restoration of the last file or folder through app-scoped security bookmarks.
+- **Sample Vault** — **Explore the Sample Vault** opens six valid JSON files
+  covering nesting, arrays, strings and escapes, Unicode, large and unusual
+  numbers, booleans, `null` and empty containers.
+- **Default for JSON** — **Briff Jason → Set Briff Jason as Default for JSON
+  Files** asks for confirmation before changing the system default for
+  `public.json` / `.json`. It does not register Markdown or plain-text types.
+- **Local only** — files stay on your Mac. There is no account, analytics or
+  network client entitlement. The old web preview runtime, its assets and its
+  tests are gone.
+
+### Keyboard shortcuts
+
+| Action | Shortcut |
+| :--- | :--- |
+| New JSON file | `⌘N` |
+| Open file | `⌘O` |
+| Open folder | `⇧⌘O` |
+| Close document | `⇧⌘W` |
+| Save now | `⌘S` |
+| Print | `⌘P` |
+| View (data tree) | `⌘1` |
+| Edit (JSON source) | `⌘2` |
+| Toggle file sidebar | `⌃⌘S` |
+| Rescan folder | `⌘R` |
+| Smaller / larger text | `⌘−` / `⌘+` |
+| Default text size | `⌘0` |
+
+Format is in the View menu (and the chevron button beside Print). It has no
+assigned keyboard shortcut.
+
+## Running from source
+
+Requires macOS 14 or later and Xcode.
+
+Open `BriffJason.xcodeproj`, choose the **BriffJason** scheme and press Run.
+The project is generated from the source tree; regenerate it after adding or
+removing files with:
+
+```bash
+python3 scripts/generate_project.py
+```
+
+Verification helpers:
+
+```bash
+make unit-test    # BriffJasonTests
+make ui-test      # slow visual suite — only when deploying or explicitly requested
+```
+
+`make build` produces a Release app in `build/`, and `make archive` or
+`make notarize` run the distribution flows. The checkout used for this fork
+was verified with a Debug app build and the unit-test target; no Release,
+archive, notarization or UI test run was performed.
+
+The app icon and top-bar mark are generated from
+[`Design/AppIconSource.jpg`](Design/AppIconSource.jpg) on Apple’s 824-on-1024
+macOS icon grid:
+
+```bash
+swift scripts/make_icon.swift
+```
+
+## Privacy
+
+Briff Jason does not collect data. Documents are read and saved where they
+live on your Mac. There are no accounts, sign-ins, analytics or tracking, and
+the app has no network client entitlement. JSON has no external resources to
+load, so opening a document never fetches a remote image or page.
+
+## Setting Briff Jason as the default app for JSON
+
+1. In the menu bar, choose **Briff Jason → Set Briff Jason as Default for JSON
+   Files**.
+2. Confirm **Set as Default**, or **Cancel** to leave your settings unchanged.
+3. If successful, Briff Jason becomes the default for `public.json` / `.json`.
+
+To change it later, select a `.json` file in Finder and choose
+**File → Get Info → Open With**.
+
+## Project notes
+
+- `BriffJason/Models/JSONParser.swift` is the strict scalar-based parser and
+  ordered `JSONValue` tree; `JSONFormatter.swift` is the data-preserving
+  formatter and indentation control model.
+- `BriffJason/Models/JSONDocument.swift` holds the per-document analysis
+  (parsed value, diagnostic, sidebar outline); `JSONTree.swift` flattens rows
+  for the lazy native view in `BriffJason/Views/JSONTreeView.swift`.
+- `BriffJasonTests/` covers strict parsing, escapes and error locations,
+  ordered formatting and number preservation, tree expansion/collapse,
+  outline/search metadata, autosave and recovery, indentation controls, the
+  undoable editor rewrite, printing text and `public.json` registration.
+- The old Markdown preview resources, `WKWebView` runtime, Markdown samples and
+  preview-runtime tests were removed rather than carried into the fork.
+
+## Apps for All
+
+Check more business apps at [briff.net](https://briff.net) – tools and games at [kuyawa.net/apps](https://kuyawa.net/apps)  
+Made with ♥️ by DeepSeek

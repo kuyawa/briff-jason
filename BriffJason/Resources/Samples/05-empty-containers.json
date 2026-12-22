@@ -1,0 +1,16 @@
+{
+  "emptyObject": {},
+  "emptyArray": [],
+  "nestedEmpties": {
+    "first": {},
+    "second": [],
+    "third": [
+      [],
+      {},
+      {
+        "deep": {}
+      }
+    ]
+  },
+  "scalarAsValue": "done"
+}

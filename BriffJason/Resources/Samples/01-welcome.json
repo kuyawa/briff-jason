@@ -1,0 +1,16 @@
+{
+  "title": "Welcome to Briff Jason",
+  "summary": "A native data tree and a plain JSON editor for macOS.",
+  "version": 1,
+  "quickFacts": {
+    "strictJSON": true,
+    "networkAccess": null,
+    "viewer": "all nodes expanded"
+  },
+  "highlights": [
+    "Read structure without punctuation",
+    "Edit the source with native undo",
+    "Save changes automatically"
+  ],
+  "nextStep": "Open 02-syntax-lab.json"
+}

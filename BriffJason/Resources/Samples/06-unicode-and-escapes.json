@@ -1,0 +1,12 @@
+{
+  "greeting": "こんにちは",
+  "arabic": "مرحبا",
+  "emoji": "🌳",
+  "combining": "e\u0301",
+  "escapedSolidus": "a\/b",
+  "quoted": "\"quoted\"",
+  "backslash": "\\",
+  "newline": "first\nsecond",
+  "tab": "left\tright",
+  "nothing": null
+}

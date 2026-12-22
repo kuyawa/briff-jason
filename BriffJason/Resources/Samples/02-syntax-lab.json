@@ -1,0 +1,43 @@
+{
+  "strings": {
+    "plain": "Hello, JSON",
+    "escaped": "Line one\nLine two\tTabbed",
+    "quoted": "She said \"hello\" and left.",
+    "backslash": "C:\\Users\\Ada\\Documents",
+    "unicode": "Café — naïve résumé",
+    "surrogatePair": "Rocket 🚀",
+    "escapedUnicode": "\u0042riff \u004aason",
+    "empty": ""
+  },
+  "numbers": {
+    "integer": 42,
+    "negative": -17,
+    "zero": 0,
+    "negativeZero": -0,
+    "fraction": 3.141592653589793,
+    "tiny": 1e-9,
+    "largeExponent": 6.02214076e+23,
+    "precise": 90071992547409931234567890,
+    "decimalScale": 1.2300
+  },
+  "booleans": {
+    "yes": true,
+    "no": false
+  },
+  "nothing": null,
+  "emptyObject": {},
+  "emptyArray": [],
+  "matrix": [
+    [1, 2, 3],
+    [4, 5, 6]
+  ],
+  "mixed": [
+    null,
+    true,
+    7,
+    "eight",
+    {
+      "nine": 9
+    }
+  ]
+}
