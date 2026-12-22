@@ -179,7 +179,7 @@ final class AppModel {
 
     var formatHelpText: String {
         let current = selectedDocument?.indentation.rawValue ?? 2
-        return "\(formatActionTitle) (currently \(current) spaces per indent)"
+        return "\(formatActionTitle) — pretty-print the whole document (currently \(current) spaces per indent)"
     }
 
     var formatAccessibilityValue: String {
@@ -881,7 +881,14 @@ final class AppModel {
               documents[index].isLoaded,
               documents[index].isValid else { return false }
 
-        let target = documents[index].indentation.next
+        let target: JSONIndentation
+        if isSingleLineIndentableJSON(in: index) {
+            // A compact web-generated object or array should become readable
+            // on the first Indent click, whatever indentation was used last.
+            target = .four
+        } else {
+            target = documents[index].indentation.next
+        }
         guard let formatted = try? JSONFormatter.format(
             documents[index].content,
             indentation: target
@@ -892,6 +899,20 @@ final class AppModel {
             updateSource(for: id, text: formatted)
         }
         return true
+    }
+
+    private func isSingleLineIndentableJSON(in index: Int) -> Bool {
+        let content = documents[index].content
+        guard content.split(whereSeparator: { $0.isNewline }).count == 1,
+              let value = documents[index].parsedValue else { return false }
+        switch value {
+        case .object(let members):
+            return !members.isEmpty
+        case .array(let items):
+            return !items.isEmpty
+        case .string, .number, .boolean, .null:
+            return false
+        }
     }
 
     private func scheduleAutosave(for id: UUID) {

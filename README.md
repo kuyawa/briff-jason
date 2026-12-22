@@ -28,12 +28,16 @@ Requires macOS 14 or later.
   If you enter View with invalid JSON, an inline state explains the error and
   offers a **Go to Edit** button.
 - **Indent control** — the toolbar's **Indent** button carries a single
-  chevron and reformats the whole document to 4 spaces (`chevron.right`) or
-  2 spaces (`chevron.left`) on the next press. Its help text includes the
-  current width, and its accessibility label names the next width, for
-  example **Format with 4 spaces**. The choice is remembered per document.
-  Format is disabled while the JSON is invalid. In Edit the rewrite is one
-  undoable action; in View the tree re-renders from the formatted source.
+  chevron and pretty-prints the entire document on every press. A compact
+  one-line object or array always becomes multiline with 4-space indentation
+  on the first click, even if that document previously used another width.
+  Already multiline documents cycle to 4 spaces (`chevron.right`) or 2 spaces
+  (`chevron.left`) on the next press, normalizing any irregular whitespace
+  throughout the file. Its help text includes the current width, and its
+  accessibility label names the next width, for example **Format with 4
+  spaces**. Format is disabled while the JSON is invalid. In Edit the rewrite
+  is one undoable action; in View the tree re-renders from the formatted
+  source.
 - **Data stays intact** — object member order, array order, duplicate keys,
   string values and the exact source spelling of numbers are preserved.
   Numbers never round-trip through floating point.

@@ -651,6 +651,76 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), twoSource)
     }
 
+    func testIndentPrettyPrintsOneLineJSONWithFourSpacesEvenAfterFourSpaceMode() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BriffJasonOneLine-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("one-line.json")
+        let compact = #"{"b":2,"a":[1,2]}"#
+        try write(compact, to: file)
+        let model = makeModel()
+        XCTAssertTrue(model.openFile(file))
+        let id = try XCTUnwrap(model.selectedDocumentID)
+
+        XCTAssertEqual(model.selectedDocument?.indentation, .two)
+        XCTAssertTrue(model.formatSelectedDocument())
+        XCTAssertEqual(model.selectedDocument?.indentation, .four)
+        let pretty = try XCTUnwrap(model.selectedDocument?.content)
+        XCTAssertEqual(pretty, """
+        {
+            "b": 2,
+            "a": [
+                1,
+                2
+            ]
+        }
+
+        """)
+
+        // Compact the source again while the document still remembers that it
+        // last used four-space indentation. The next Indent click must still
+        // move it to readable four-space multiline JSON.
+        model.setMode(.edit)
+        model.updateSource(for: id, text: compact)
+        XCTAssertEqual(model.selectedDocument?.indentation, .four)
+        XCTAssertTrue(model.formatSelectedDocument())
+        XCTAssertEqual(model.selectedDocument?.indentation, .four)
+        XCTAssertEqual(model.selectedDocument?.content, pretty)
+        XCTAssertEqual(model.saveState, .editing)
+    }
+
+    func testIndentReformatsTheWholeUglyMultilineDocument() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BriffJasonUgly-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("ugly.json")
+        let ugly = "{\n \"z\":1,\n      \"a\":[1,\n2],\n   \"nested\":{\"deep\":   true}\n}\n"
+        try write(ugly, to: file)
+        let model = makeModel()
+        XCTAssertTrue(model.openFile(file))
+        let originalValue = try JSONParser.parse(ugly)
+
+        XCTAssertTrue(model.formatSelectedDocument())
+        let formatted = try XCTUnwrap(model.selectedDocument?.content)
+        XCTAssertEqual(formatted, """
+        {
+            "z": 1,
+            "a": [
+                1,
+                2
+            ],
+            "nested": {
+                "deep": true
+            }
+        }
+
+        """)
+        XCTAssertEqual(try JSONParser.parse(formatted), originalValue)
+        XCTAssertEqual(model.selectedDocument?.indentation, .four)
+    }
+
     func testFormattingChoiceIsKeptPerDocument() async throws {
         let root = try makeLibrary()
         let model = makeModel()
