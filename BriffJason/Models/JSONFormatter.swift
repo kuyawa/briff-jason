@@ -1,40 +1,66 @@
 import Foundation
 
-/// The two indentation widths the Format control cycles between. The value
-/// describes the width most recently applied (or the 2-space starting point);
-/// the control's label and chevron describe the width the next press will use.
+/// The three formatting styles the Indent control cycles between. The stored
+/// value is the cycle cursor: a new document starts at `compact`, so the first
+/// press produces 4-space multiline JSON. The next presses go
+/// 4 spaces → 2 spaces → single line → 4 spaces.
 enum JSONIndentation: Int, CaseIterable, Sendable {
+    case compact = 0
     case two = 2
     case four = 4
 
     var next: JSONIndentation {
         switch self {
-        case .two: .four
+        case .compact: .four
         case .four: .two
+        case .two: .compact
         }
     }
 
-    /// The action the control will perform on its next press.
+    /// The action that applying this style performs.
     var actionTitle: String {
-        "Format with \(next.rawValue) spaces"
+        switch self {
+        case .compact: "Minify to one line"
+        case .two: "Format with 2 spaces"
+        case .four: "Format with 4 spaces"
+        }
     }
 
     var currentTitle: String {
-        "\(rawValue) spaces"
+        switch self {
+        case .compact: "single line"
+        case .two: "2 spaces"
+        case .four: "4 spaces"
+        }
     }
 
-    /// A single chevron only: right for 4 spaces, left for 2 spaces.
-    var nextSymbolName: String {
-        next == .four ? "chevron.right" : "chevron.left"
+    /// One single-character indicator per target style: right chevron for
+    /// 4 spaces, left chevron for 2 spaces, and a dash for a single line.
+    var symbolName: String {
+        switch self {
+        case .compact: "minus"
+        case .two: "chevron.left"
+        case .four: "chevron.right"
+        }
     }
 }
 
-/// Deterministic pretty-printing for the ordered syntax tree. Formatting is
-/// data-preserving: it re-encodes strings and emits number lexemes unchanged.
+/// Deterministic pretty-printing and single-line minification for the ordered
+/// syntax tree. Formatting is data-preserving: it re-encodes strings and emits
+/// number lexemes unchanged.
 enum JSONFormatter {
     static func format(_ source: String, indentation: JSONIndentation) throws -> String {
         let value = try JSONParser.parse(source)
+        if indentation == .compact {
+            return minified(value)
+        }
         return prettyPrinted(value, indentWidth: indentation.rawValue) + "\n"
+    }
+
+    static func minified(_ value: JSONValue) -> String {
+        var writer = CompactWriter()
+        writer.write(value)
+        return writer.output
     }
 
     static func prettyPrinted(_ value: JSONValue, indentWidth: Int) -> String {
@@ -105,6 +131,43 @@ enum JSONFormatter {
                     output += "\n"
                 }
                 indent(depth)
+                output += "]"
+
+            case .string(let string):
+                output += JSONFormatter.encodedString(string)
+            case .number(let lexeme):
+                output += lexeme
+            case .boolean(let flag):
+                output += flag ? "true" : "false"
+            case .null:
+                output += "null"
+            }
+        }
+    }
+
+    /// Emits the same ordered tree on one line. Whitespace inside strings is
+    /// part of the data and goes through `encodedString` unchanged.
+    private struct CompactWriter {
+        var output = ""
+
+        mutating func write(_ value: JSONValue) {
+            switch value {
+            case .object(let members):
+                output += "{"
+                for (offset, member) in members.enumerated() {
+                    if offset > 0 { output += "," }
+                    output += JSONFormatter.encodedString(member.key)
+                    output += ":"
+                    write(member.value)
+                }
+                output += "}"
+
+            case .array(let items):
+                output += "["
+                for (offset, item) in items.enumerated() {
+                    if offset > 0 { output += "," }
+                    write(item)
+                }
                 output += "]"
 
             case .string(let string):

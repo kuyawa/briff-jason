@@ -27,17 +27,19 @@ Requires macOS 14 or later.
   as the source is valid. Invalid intermediate autosaves still reach disk.
   If you enter View with invalid JSON, an inline state explains the error and
   offers a **Go to Edit** button.
-- **Indent control** — the toolbar's **Indent** button carries a single
-  chevron and pretty-prints the entire document on every press. A compact
-  one-line object or array always becomes multiline with 4-space indentation
-  on the first click, even if that document previously used another width.
-  Already multiline documents cycle to 4 spaces (`chevron.right`) or 2 spaces
-  (`chevron.left`) on the next press, normalizing any irregular whitespace
-  throughout the file. Its help text includes the current width, and its
-  accessibility label names the next width, for example **Format with 4
-  spaces**. Format is disabled while the JSON is invalid. In Edit the rewrite
-  is one undoable action; in View the tree re-renders from the formatted
-  source.
+- **Indent / Compact control** — in Edit, one toolbar control cycles the whole
+  document through **4 spaces → 2 spaces → single line → 4 spaces**. The icon
+  and accessibility label describe the next action: `chevron.right` for
+  **Format with 4 spaces**, `chevron.left` for **Format with 2 spaces**, and a
+  dash (`minus`) for **Minify to one line**. The visible word is **Indent**
+  except when the next press minifies, when it becomes **Compact**. Every
+  press re-emits the entire file and normalizes irregular whitespace. A
+  compact one-line object or array always becomes readable 4-space multiline
+  JSON on its first click, even if the document previously used another
+  width. Minifying removes only formatting whitespace (including the trailing
+  newline); spaces inside strings are data and stay intact. The control is
+  disabled in View because it has no visible source to reformat, and disabled
+  while the JSON is invalid. In Edit the rewrite is one undoable action.
 - **Data stays intact** — object member order, array order, duplicate keys,
   string values and the exact source spelling of numbers are preserved.
   Numbers never round-trip through floating point.
@@ -91,8 +93,9 @@ Requires macOS 14 or later.
 | Smaller / larger text | `⌘−` / `⌘+` |
 | Default text size | `⌘0` |
 
-Format is in the View menu (and the chevron button beside Print). It has no
-assigned keyboard shortcut.
+The formatting action is in the View menu (and the Indent / Compact control
+beside Print). It is enabled only in Edit and has no assigned keyboard
+shortcut.
 
 ## Running from source
 

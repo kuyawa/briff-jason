@@ -96,7 +96,8 @@ final class BriffJasonUITests: XCTestCase {
         waitFor(element("json-tree-view"), "The selected JSON file should open in the tree")
         XCTAssertTrue(element("mode-view").isSelected)
         XCTAssertTrue(element("json-summary").label.contains("Object"))
-        XCTAssertTrue(element("format-document").isEnabled)
+        XCTAssertFalse(element("format-document").isEnabled,
+                       "Indent is Edit-only because it reformats the source text")
         XCTAssertEqual(element("format-document").label, "Format with 4 spaces")
         shot("02-tree")
 
@@ -171,6 +172,7 @@ final class BriffJasonUITests: XCTestCase {
         element("mode-view").click()
         waitFor(element("json-tree-view"), "Valid JSON should return to the tree")
         XCTAssertTrue(element("mode-view").isSelected)
+        XCTAssertFalse(element("format-document").isEnabled)
     }
 
     func testSingleJSONFileRoundTripAndAutosave() throws {

@@ -82,14 +82,15 @@ struct TopBarView: View {
         }
     }
 
-    /// An Indent control with a single chevron: right for 4 spaces, left for 2.
-    /// The tooltip, value, and accessibility label spell out both the next
-    /// action and the current indentation.
+    /// A single-icon formatting control. Its symbol and word describe the next
+    /// action: right chevron for 4 spaces, left chevron for 2 spaces, or a
+    /// m-dash / Compact for minifying to one line. It is available in Edit
+    /// only because View has no visible source to reformat.
     private var formatButton: some View {
         Button {
             model.formatSelectedDocument()
         } label: {
-            documentActionLabel(systemName: model.formatSymbolName, title: "Indent")
+            documentActionLabel(systemName: model.formatSymbolName, title: model.formatControlTitle)
         }
         .buttonStyle(.plain)
         .disabled(!model.canFormatSelectedDocument)

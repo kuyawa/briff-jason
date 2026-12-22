@@ -160,31 +160,37 @@ final class AppModel {
     var canIncreaseFontSize: Bool { fontSize < Self.maximumFontSize }
 
     var canFormatSelectedDocument: Bool {
-        isSelectedDocumentReady && selectedDocument?.isValid == true
+        mode == .edit && isSelectedDocumentReady && selectedDocument?.isValid == true
     }
 
-    /// The width the next Format press will apply. The chevron and label always
-    /// describe this next action, while accessibilityValue states the current width.
+    /// The style the next Indent press will apply. The symbol and label always
+    /// describe this next action.
     var nextFormatIndentation: JSONIndentation {
         selectedDocument?.indentation.next ?? .four
     }
 
     var formatActionTitle: String {
-        "Format with \(nextFormatIndentation.rawValue) spaces"
+        nextFormatIndentation.actionTitle
     }
 
     var formatSymbolName: String {
-        nextFormatIndentation == .four ? "chevron.right" : "chevron.left"
+        nextFormatIndentation.symbolName
+    }
+
+    /// The toolbar word follows the next action: “Indent” while adding
+    /// whitespace, or “Compact” when the next press minifies to one line.
+    var formatControlTitle: String {
+        nextFormatIndentation == .compact ? "Compact" : "Indent"
     }
 
     var formatHelpText: String {
-        let current = selectedDocument?.indentation.rawValue ?? 2
-        return "\(formatActionTitle) — pretty-print the whole document (currently \(current) spaces per indent)"
+        let next = nextFormatIndentation
+        let verb = next == .compact ? "compact the whole document" : "pretty-print the whole document"
+        return "\(next.actionTitle) — \(verb) (then: \(next.next.currentTitle))"
     }
 
     var formatAccessibilityValue: String {
-        let current = selectedDocument?.indentation.rawValue ?? 2
-        return "Current indentation: \(current) spaces; next: \(nextFormatIndentation.rawValue) spaces"
+        "Next: \(nextFormatIndentation.currentTitle); then: \(nextFormatIndentation.next.currentTitle)"
     }
 
     var canPrintSelectedDocument: Bool {
@@ -881,7 +887,8 @@ final class AppModel {
     /// turns same-document external replacements into one undoable edit.
     @discardableResult
     func formatSelectedDocument() -> Bool {
-        guard let id = selectedDocumentID,
+        guard mode == .edit,
+              let id = selectedDocumentID,
               let index = documents.firstIndex(where: { $0.id == id }),
               documents[index].isLoaded,
               documents[index].isValid else { return false }

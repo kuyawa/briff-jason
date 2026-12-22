@@ -245,7 +245,7 @@ struct JSONDocument: Identifiable, Equatable, Sendable {
     var content: String
     var savedContent: String
     var analysis: JSONAnalysis
-    var indentation: JSONIndentation = .two
+    var indentation: JSONIndentation = .compact
     var loadState: DocumentLoadState = .loaded
 
     var isDirty: Bool { content != savedContent }

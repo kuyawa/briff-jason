@@ -105,20 +105,54 @@ final class JSONFormatterTests: XCTestCase {
         XCTAssertThrowsError(try JSONFormatter.format("[] trailing", indentation: .four))
     }
 
-    func testIndentationControlDescribesTheNextActionWithASingleChevron() {
-        XCTAssertEqual(JSONIndentation.two.rawValue, 2)
-        XCTAssertEqual(JSONIndentation.two.next, .four)
-        XCTAssertEqual(JSONIndentation.two.actionTitle, "Format with 4 spaces")
-        XCTAssertEqual(JSONIndentation.two.nextSymbolName, "chevron.right")
-        XCTAssertEqual(JSONIndentation.two.currentTitle, "2 spaces")
+    func testCompactFormattingIsSingleLineAndPreservesData() throws {
+        let source = """
+        {
+          "name": "Ada Lovelace",
+          "skills": ["Swift", "JSON"],
+          "numbers": [1.2300, -0, 1e+03],
+          "note": "Keep these spaces",
+          "nothing": null
+        }
+
+        """
+        let expected = #"{"name":"Ada Lovelace","skills":["Swift","JSON"],"numbers":[1.2300,-0,1e+03],"note":"Keep these spaces","nothing":null}"#
+
+        let compact = try JSONFormatter.format(source, indentation: .compact)
+        XCTAssertEqual(compact, expected)
+        XCTAssertFalse(compact.contains("\n"))
+        XCTAssertFalse(compact.contains("\r"))
+        XCTAssertEqual(try JSONParser.parse(compact), try JSONParser.parse(source))
+        XCTAssertEqual(
+            try JSONFormatter.format(compact, indentation: .four),
+            try JSONFormatter.format(source, indentation: .four)
+        )
+    }
+
+    func testThreeStateControlUsesDashAndSingleChevronsForTheNextAction() {
+        XCTAssertEqual(JSONIndentation.compact.rawValue, 0)
+        XCTAssertEqual(JSONIndentation.compact.next, .four)
+        XCTAssertEqual(JSONIndentation.compact.actionTitle, "Minify to one line")
+        XCTAssertEqual(JSONIndentation.compact.symbolName, "minus")
+        XCTAssertEqual(JSONIndentation.compact.currentTitle, "single line")
 
         XCTAssertEqual(JSONIndentation.four.rawValue, 4)
         XCTAssertEqual(JSONIndentation.four.next, .two)
-        XCTAssertEqual(JSONIndentation.four.actionTitle, "Format with 2 spaces")
-        XCTAssertEqual(JSONIndentation.four.nextSymbolName, "chevron.left")
-        XCTAssertEqual(JSONIndentation.four.currentTitle, "4 spaces")
+        XCTAssertEqual(JSONIndentation.four.next.actionTitle, "Format with 2 spaces")
+        XCTAssertEqual(JSONIndentation.four.next.symbolName, "chevron.left")
+        XCTAssertEqual(JSONIndentation.four.next.currentTitle, "2 spaces")
 
-        XCTAssertFalse(JSONIndentation.allCases.contains { $0.nextSymbolName.contains(".2") })
-        XCTAssertFalse(JSONIndentation.allCases.contains { $0.nextSymbolName.contains("double") })
+        XCTAssertEqual(JSONIndentation.two.rawValue, 2)
+        XCTAssertEqual(JSONIndentation.two.next, .compact)
+        XCTAssertEqual(JSONIndentation.two.next.actionTitle, "Minify to one line")
+        XCTAssertEqual(JSONIndentation.two.next.symbolName, "minus")
+        XCTAssertEqual(JSONIndentation.two.next.currentTitle, "single line")
+
+        // compact → 4 spaces → 2 spaces → compact
+        XCTAssertEqual(JSONIndentation.compact.next.next.next, .compact)
+        XCTAssertEqual(Set(JSONIndentation.allCases.map(\.symbolName)),
+                       ["minus", "chevron.left", "chevron.right"])
+        XCTAssertFalse(JSONIndentation.allCases.contains { $0.symbolName.contains(".2") })
+        XCTAssertFalse(JSONIndentation.allCases.contains { $0.symbolName.contains("double") })
     }
 }

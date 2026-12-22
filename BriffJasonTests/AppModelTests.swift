@@ -602,7 +602,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.alert?.message, "“picture.png” isn’t a JSON file.")
     }
 
-    func testFormatCyclesIndentationInViewAndPreservesDataThroughAutosave() async throws {
+    func testIndentIsDisabledInViewAndCyclesFourTwoCompactInEdit() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BriffJasonFormat-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -615,18 +615,26 @@ final class AppModelTests: XCTestCase {
 
         XCTAssertTrue(model.openFile(file))
         XCTAssertEqual(model.mode, .view)
+        XCTAssertFalse(model.canFormatSelectedDocument)
+        XCTAssertFalse(model.formatSelectedDocument())
+        XCTAssertEqual(model.selectedDocument?.content, source)
+        XCTAssertEqual(model.selectedDocument?.indentation, .compact)
+
+        model.setMode(.edit)
         XCTAssertTrue(model.canFormatSelectedDocument)
-        XCTAssertEqual(model.selectedDocument?.indentation, .two)
+        XCTAssertEqual(model.selectedDocument?.indentation, .compact)
         XCTAssertEqual(model.formatActionTitle, "Format with 4 spaces")
         XCTAssertEqual(model.formatSymbolName, "chevron.right")
-        XCTAssertTrue(model.formatAccessibilityValue.contains("Current indentation: 2 spaces"))
-        XCTAssertTrue(model.formatHelpText.contains("currently 2 spaces"))
+        XCTAssertEqual(model.formatControlTitle, "Indent")
+        XCTAssertEqual(model.formatAccessibilityValue, "Next: 4 spaces; then: 2 spaces")
+        XCTAssertTrue(model.formatHelpText.contains("then: 2 spaces"))
 
         XCTAssertTrue(model.formatSelectedDocument())
-        XCTAssertEqual(model.mode, .view)
+        XCTAssertEqual(model.mode, .edit)
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
         XCTAssertEqual(model.formatActionTitle, "Format with 2 spaces")
         XCTAssertEqual(model.formatSymbolName, "chevron.left")
+        XCTAssertEqual(model.formatControlTitle, "Indent")
         XCTAssertEqual(model.selectedDocument?.parsedValue, originalValue)
         let fourSource = try XCTUnwrap(model.selectedDocument?.content)
         XCTAssertTrue(fourSource.contains("\n    \"z\": 1"))
@@ -636,19 +644,34 @@ final class AppModelTests: XCTestCase {
 
         XCTAssertTrue(model.formatSelectedDocument())
         XCTAssertEqual(model.selectedDocument?.indentation, .two)
-        XCTAssertEqual(model.formatActionTitle, "Format with 4 spaces")
-        XCTAssertEqual(model.formatSymbolName, "chevron.right")
+        XCTAssertEqual(model.formatActionTitle, "Minify to one line")
+        XCTAssertEqual(model.formatSymbolName, "minus")
+        XCTAssertEqual(model.formatControlTitle, "Compact")
         let twoSource = try XCTUnwrap(model.selectedDocument?.content)
         XCTAssertTrue(twoSource.contains("\n  \"z\": 1"))
         XCTAssertFalse(twoSource.contains("\n    \"z\": 1"))
         XCTAssertEqual(model.selectedDocument?.parsedValue, originalValue)
         XCTAssertEqual(try JSONParser.parse(twoSource), originalValue)
 
+        XCTAssertTrue(model.formatSelectedDocument())
+        XCTAssertEqual(model.selectedDocument?.indentation, .compact)
+        XCTAssertEqual(model.formatActionTitle, "Format with 4 spaces")
+        XCTAssertEqual(model.formatSymbolName, "chevron.right")
+        XCTAssertEqual(model.formatControlTitle, "Indent")
+        let compactSource = try XCTUnwrap(model.selectedDocument?.content)
+        XCTAssertFalse(compactSource.contains("\n"))
+        XCTAssertEqual(compactSource, source)
+        XCTAssertEqual(try JSONParser.parse(compactSource), originalValue)
+
+        XCTAssertTrue(model.formatSelectedDocument())
+        XCTAssertEqual(model.selectedDocument?.indentation, .four)
+        XCTAssertEqual(model.selectedDocument?.content, fourSource)
+
         let saved = await waitUntil(timeout: 5) {
             model.selectedDocument?.isDirty == false && model.saveState == .saved
         }
         XCTAssertTrue(saved)
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), twoSource)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), fourSource)
     }
 
     func testIndentPrettyPrintsOneLineJSONWithFourSpacesEvenAfterFourSpaceMode() throws {
@@ -663,7 +686,9 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.openFile(file))
         let id = try XCTUnwrap(model.selectedDocumentID)
 
-        XCTAssertEqual(model.selectedDocument?.indentation, .two)
+        XCTAssertFalse(model.canFormatSelectedDocument)
+        XCTAssertEqual(model.selectedDocument?.indentation, .compact)
+        model.setMode(.edit)
         XCTAssertTrue(model.formatSelectedDocument())
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
         let pretty = try XCTUnwrap(model.selectedDocument?.content)
@@ -702,6 +727,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.openFile(file))
         let originalValue = try JSONParser.parse(ugly)
 
+        model.setMode(.edit)
         XCTAssertTrue(model.formatSelectedDocument())
         let formatted = try XCTUnwrap(model.selectedDocument?.content)
         XCTAssertEqual(formatted, """
@@ -729,16 +755,20 @@ final class AppModelTests: XCTestCase {
         let alpha = try XCTUnwrap(model.documents.first { $0.relativePath == "alpha.json" })
         let zeta = try XCTUnwrap(model.documents.first { $0.relativePath == "zeta.json" })
         model.selectDocument(alpha.id)
+        XCTAssertFalse(model.canFormatSelectedDocument)
+        model.setMode(.edit)
 
         XCTAssertTrue(model.formatSelectedDocument())
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
 
         model.selectDocument(zeta.id)
-        XCTAssertEqual(model.selectedDocument?.indentation, .two)
+        XCTAssertEqual(model.selectedDocument?.indentation, .compact)
         XCTAssertEqual(model.formatActionTitle, "Format with 4 spaces")
+        XCTAssertFalse(model.canFormatSelectedDocument)
 
         model.selectDocument(alpha.id)
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
+        model.setMode(.edit)
         XCTAssertEqual(model.formatActionTitle, "Format with 2 spaces")
         XCTAssertEqual(model.formatSymbolName, "chevron.left")
     }
@@ -754,7 +784,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertFalse(model.canFormatSelectedDocument)
         XCTAssertFalse(model.formatSelectedDocument())
         XCTAssertEqual(model.selectedDocument?.content, #"{"name":}"#)
-        XCTAssertEqual(model.selectedDocument?.indentation, .two)
+        XCTAssertEqual(model.selectedDocument?.indentation, .compact)
 
         let valid = #"{"name":"Alpha","items":[1,2,3]}"#
         model.updateSource(for: id, text: valid)
@@ -763,6 +793,8 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.selectedDocument?.indentation, .four)
         XCTAssertTrue(try JSONParser.parse(try XCTUnwrap(model.selectedDocument?.content))
             == JSONParser.parse(valid))
+        model.setMode(.view)
+        XCTAssertFalse(model.canFormatSelectedDocument)
     }
 
     func testPrintableTextMatchesTheActiveModeAndInvalidViewCannotPrint() throws {
